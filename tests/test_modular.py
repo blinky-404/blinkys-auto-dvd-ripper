@@ -1,0 +1,102 @@
+import os
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "webui"))
+
+import platform_utils
+import media_probe
+import metadata_lookup
+import ai_vision
+import voting_engine
+import file_router
+import hardware
+import docker_ctrl
+
+
+class TestModularRipper(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ripper_test_")
+        self.sys_dir = os.path.join(self.tmp, "system")
+        self.med_dir = os.path.join(self.tmp, "media")
+        os.makedirs(os.path.join(self.sys_dir, "config"), exist_ok=True)
+        platform_utils.SYSTEM_DIR = self.sys_dir
+        platform_utils.MEDIA_DIR = self.med_dir
+        platform_utils.CONF_FILE = os.path.join(self.sys_dir, "config", "organizer.conf")
+        platform_utils.LOG_FILE = os.path.join(self.sys_dir, "logs", "organizer.log")
+        platform_utils.AUDIO_LOG = os.path.join(self.sys_dir, "logs", "audio_audit.log")
+        metadata_lookup.MEDIA_DIR = self.med_dir
+        file_router.MEDIA_DIR = self.med_dir
+        platform_utils.ensure_dirs()
+
+    def test_01_dirs_and_config(self):
+        with open(platform_utils.CONF_FILE, "w") as f:
+            f.write('PRIMARY_DB="tmdb"\nMIN_RUNTIME_MINS=50\n')
+        cfg = platform_utils.load_conf()
+        self.assertEqual(cfg["PRIMARY_DB"], "tmdb")
+        self.assertEqual(cfg["MIN_RUNTIME_MINS"], "50")
+        for sub in ("raw", "to_organize", "finished", "quarantine/no_audio", "quarantine/audio_problems"):
+            self.assertTrue(os.path.isdir(os.path.join(self.med_dir, sub)))
+
+    def test_02_metadata_cleaning(self):
+        self.assertTrue(metadata_lookup.is_generic_name("DVD_VIDEO"))
+        self.assertTrue(metadata_lookup.is_generic_name("DISC_1"))
+        self.assertFalse(metadata_lookup.is_generic_name("THE_MATRIX"))
+        self.assertEqual(metadata_lookup.extract_search_query("THE_MATRIX_SPECIAL_EDITION_t01"), "THE MATRIX")
+        self.assertEqual(metadata_lookup.extract_search_query("DVD_VIDEO"), "")
+
+    def test_03_ai_prompt_with_clue(self):
+        p_named = ai_vision.build_vision_prompt("/tmp/MIB_2_t01.mp4")
+        self.assertIn("MIB 2", p_named)
+        p_junk = ai_vision.build_vision_prompt("/tmp/DVD_VIDEO.mp4")
+        self.assertNotIn("clue", p_junk)
+
+    def test_04_voting_engine_2_of_4_confirm(self):
+        info = {"duration_secs": 8160, "duration_mins": 136.0}
+        cfg = {"IDENTIFY_MODE": "db_then_ai", "TMDB_TOKEN": "tok"}
+        with patch.object(voting_engine, "query_database", return_value="The Matrix (1999)"), \
+             patch.object(voting_engine, "get_tmdb_runtime", return_value=136):
+            title, unm, held, snap = voting_engine.resolve_title_consensus(
+                "/tmp/THE_MATRIX.mp4", "THE_MATRIX.mp4", info, "The Matrix", cfg
+            )
+            self.assertEqual(title, "The Matrix (1999)")
+            self.assertFalse(unm)
+            self.assertFalse(held)
+
+    def test_05_voting_engine_unmatched_fallback(self):
+        info = {"duration_secs": 6000, "duration_mins": 100.0}
+        cfg = {"IDENTIFY_MODE": "db_only", "TMDB_TOKEN": "tok"}
+        with patch.object(voting_engine, "query_database", return_value=None):
+            title, unm, held, _ = voting_engine.resolve_title_consensus(
+                "/tmp/MYSTERY_DISC.mp4", "MYSTERY_DISC.mp4", info, "Mystery Disc", cfg
+            )
+            self.assertEqual(title, "Mystery Disc (Unmatched)")
+            self.assertTrue(unm)
+
+    def test_06_file_router_and_audio_rescue(self):
+        raw_sub = os.path.join(self.med_dir, "raw", "DISC_A")
+        os.makedirs(raw_sub, exist_ok=True)
+        raw_mkv = os.path.join(raw_sub, "title00.mkv")
+        mp4_bad = os.path.join(self.med_dir, "to_organize", "DISC_A - title00.mp4")
+        open(raw_mkv, "w").write("mkv")
+        open(mp4_bad, "w").write("mp4")
+
+        file_router.quarantine_silent_and_rescue_raw(mp4_bad, "DISC_A - title00.mp4")
+        self.assertTrue(os.path.exists(os.path.join(self.med_dir, "quarantine", "no_audio", "DISC_A - title00_NO_AUDIO.mp4")))
+        self.assertTrue(os.path.exists(os.path.join(self.med_dir, "quarantine", "audio_problems", "title00_AUDIO_PROBLEM.mkv")))
+        self.assertFalse(os.path.exists(raw_sub))
+
+    def test_07_webui_hardware_and_logs(self):
+        hw = hardware.detect_hardware()
+        self.assertIn("ram_gb", hw)
+        self.assertIn("cpu_cores", hw)
+        logs = docker_ctrl.collect_logs()
+        self.assertIn("organizer", logs)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

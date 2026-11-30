@@ -1,0 +1,93 @@
+import os
+import re
+import shutil
+from platform_utils import MEDIA_DIR, log
+
+
+def _split_disc_stem(stem):
+    if " - " in stem:
+        left, right = stem.split(" - ", 1)
+        return left.strip(), right.strip()
+    return "", stem
+
+
+def quarantine_silent_and_rescue_raw(fpath, fname):
+    stem, ext = os.path.splitext(fname)
+    dest = os.path.join(MEDIA_DIR, "quarantine", "no_audio", f"{stem}_NO_AUDIO{ext}")
+    shutil.move(fpath, dest)
+    log("   -> QUARANTINED to quarantine/no_audio/ (0 audio tracks)")
+    disc_prefix, raw_stem = _split_disc_stem(stem)
+    raw_base = os.path.join(MEDIA_DIR, "raw")
+    for r_root, _, r_files in os.walk(raw_base, topdown=False):
+        if r_root == raw_base:
+            continue
+        if disc_prefix and os.path.basename(r_root) != disc_prefix:
+            continue
+        for cand in (f"{stem}.mkv", f"{raw_stem}.mkv"):
+            if cand in r_files:
+                c_stem = os.path.splitext(cand)[0]
+                dest_ap = os.path.join(
+                    MEDIA_DIR, "quarantine", "audio_problems",
+                    f"{c_stem}_AUDIO_PROBLEM.mkv",
+                )
+                shutil.move(os.path.join(r_root, cand), dest_ap)
+                log(f"   -> Rescued raw MKV to quarantine/audio_problems/{os.path.basename(dest_ap)}")
+        if not os.listdir(r_root):
+            os.rmdir(r_root)
+
+
+def cleanup_raw_source(stem):
+    disc_prefix, raw_stem = _split_disc_stem(stem)
+    raw_base = os.path.join(MEDIA_DIR, "raw")
+    for r_root, _, r_files in os.walk(raw_base, topdown=False):
+        if r_root == raw_base:
+            continue
+        if disc_prefix and os.path.basename(r_root) != disc_prefix:
+            continue
+        for cand in (f"{stem}.mkv", f"{raw_stem}.mkv"):
+            if cand in r_files:
+                os.remove(os.path.join(r_root, cand))
+                log(f"   -> Deleted source MKV: {os.path.basename(r_root)}/{cand}")
+        if not os.listdir(r_root):
+            os.rmdir(r_root)
+            log(f"   -> Removed empty raw folder: {os.path.basename(r_root)}/")
+
+
+def route_media_file(fpath, fname, title, info, is_short, is_low, tmp_snap, cfg):
+    stem, ext = os.path.splitext(fname)
+    safe = re.sub(r'[\\/:*?"<>|]', "", title).strip()
+    base_bucket = (
+        "short_videos"
+        if is_short
+        else ("quarantine/low_quality" if is_low else "finished")
+    )
+    dest_dir = os.path.join(MEDIA_DIR, base_bucket, safe)
+    os.makedirs(dest_dir, exist_ok=True)
+    out_name = (
+        f"{safe} - Extra ({info['duration_mins']}m){ext}"
+        if is_short
+        else f"{safe}{ext}"
+    )
+    shutil.move(fpath, os.path.join(dest_dir, out_name))
+    cleanup_raw_source(stem)
+
+    if tmp_snap and os.path.exists(tmp_snap):
+        shutil.move(tmp_snap, os.path.join(dest_dir, f"{safe}_AI_preview.jpg"))
+        log(f"   -> Saved AI snapshot grid for review: {safe}_AI_preview.jpg")
+
+    if cfg.get("SAVE_MOVIE_INFO_TXT", "true") == "true":
+        quality_str = "LOW QUALITY" if is_low else "FULL QUALITY"
+        audio_str = ", ".join(info["a_codecs"]) or "NONE"
+        info_txt = (
+            f"Title: {safe}\n"
+            f"Source: {fname}\n"
+            f"Status: {quality_str}\n"
+            f"Resolution: {info['width']}x{info['height']} ({info['v_codec']})\n"
+            f"Bitrate: {info['bitrate_kbps']} kbps\n"
+            f"Runtime: {info['duration_mins']} mins\n"
+            f"Audio: {audio_str}\n"
+        )
+        with open(os.path.join(dest_dir, f"{safe}_info.txt"), "w", encoding="utf-8") as tf:
+            tf.write(info_txt)
+
+    log(f"   -> Routed to {base_bucket}/{safe}/")
