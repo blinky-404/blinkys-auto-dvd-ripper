@@ -57,12 +57,26 @@ def restart_container_worker(name, action_state):
 
 
 def pull_ollama_models_worker(models, state_file):
-    def save(active, pct, text):
+    term_lines = []
+
+    def save(active, pct, text, log_line=None):
+        if log_line:
+            clean = "".join(ch for ch in str(log_line) if ch >= " ").strip()
+            if clean:
+                if term_lines and any(k in clean for k in ("pulling ", "Downloading", "Extracting")) and ":" in clean:
+                    prefix = clean.split(":", 1)[0]
+                    if term_lines[-1].startswith(prefix + ":"):
+                        term_lines[-1] = clean
+                    else:
+                        term_lines.append(clean)
+                else:
+                    term_lines.append(clean)
+                del term_lines[:-40]
         with open(state_file, "w") as f:
-            json.dump({"active": active, "pct": pct, "text": text}, f)
+            json.dump({"active": active, "pct": pct, "text": text, "log": "\n".join(term_lines)}, f)
 
     try:
-        save(True, 1, f"Preparing Ollama container for {', '.join(models)}...")
+        save(True, 1, f"Preparing Ollama container for {', '.join(models)}...", "$ docker run -d --name ripper-ai-vision ollama/ollama:latest")
         docker_sock("DELETE", "/containers/ripper-ai-vision?force=true")
         create_body = json.dumps({
             "Image": "ollama/ollama:latest",
@@ -73,8 +87,24 @@ def pull_ollama_models_worker(models, state_file):
         })
         res = docker_sock("POST", "/containers/create?name=ripper-ai-vision", body=create_body)
         if "No such image" in res:
-            save(True, 1, "Pulling ollama/ollama:latest engine image (first-time setup)...")
-            docker_sock("POST", "/images/create?fromImage=ollama/ollama&tag=latest", timeout=1800)
+            save(True, 1, "Pulling ollama/ollama:latest engine image (first-time setup)...", "Unable to find image 'ollama/ollama:latest' locally\nlatest: Pulling from ollama/ollama")
+            p = subprocess.Popen(
+                ["curl", "-sN", "-X", "POST", "--unix-socket", "/var/run/docker.sock", f"{DOCKER_LOCAL}/images/create?fromImage=ollama/ollama&tag=latest"],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+            )
+            for raw in p.stdout:
+                if not raw.strip():
+                    continue
+                try:
+                    ev = json.loads(raw)
+                    lid = ev.get("id", "")
+                    st = ev.get("status", "")
+                    prog = ev.get("progress", "")
+                    line = f"{lid}: {st} {prog}".strip() if lid else st
+                    save(True, 2, f"Engine pull: {line}", line)
+                except Exception:
+                    pass
+            p.wait(timeout=1800)
             docker_sock("POST", "/containers/create?name=ripper-ai-vision", body=create_body)
         docker_sock("POST", "/containers/ripper-ai-vision/start")
 
@@ -86,7 +116,7 @@ def pull_ollama_models_worker(models, state_file):
                 time.sleep(1)
 
         for idx, m in enumerate(models):
-            save(True, int((idx / len(models)) * 100), f"Pulling {m} ({idx+1}/{len(models)})...")
+            save(True, int((idx / len(models)) * 100), f"Pulling {m} ({idx+1}/{len(models)})...", f"$ ollama pull {m}")
             req = urllib.request.Request(
                 f"{OLLAMA_LOCAL}/api/pull",
                 data=json.dumps({"name": m, "stream": True}).encode(),
@@ -102,6 +132,7 @@ def pull_ollama_models_worker(models, state_file):
                         raise RuntimeError(ev["error"])
                     tot, comp = float(ev.get("total") or 0), float(ev.get("completed") or 0)
                     status = ev.get("status", "downloading")
+                    digest = (ev.get("digest") or "").replace("sha256:", "")[:12]
                     if tot > 0:
                         if start_bytes is None:
                             start_bytes, t0 = comp, time.time()
@@ -111,15 +142,19 @@ def pull_ollama_models_worker(models, state_file):
                         spd = max(0.0, (comp - start_bytes) / elapsed)
                         eta_s = int((tot - comp) / spd) if spd > 1024 else 0
                         eta_str = f" - ETA {eta_s // 60}m {eta_s % 60:02d}s" if eta_s > 0 else ""
-                        save(True, overall, f"Pulling {m} ({idx+1}/{len(models)}): {int(frac*100)}% ({comp/1e9:.2f} / {tot/1e9:.2f} GB - {spd/1048576:.1f} MB/s{eta_str})")
+                        bar_w = 20
+                        filled = int(frac * bar_w)
+                        bar = "█" * filled + "░" * (bar_w - filled)
+                        t_line = f"pulling {digest}: {int(frac*100):3d}% ▕{bar}▏ {comp/1e9:.2f} GB/{tot/1e9:.2f} GB  {spd/1048576:.1f} MB/s{eta_str}"
+                        save(True, overall, f"Pulling {m} ({idx+1}/{len(models)}): {int(frac*100)}% ({comp/1e9:.2f} / {tot/1e9:.2f} GB - {spd/1048576:.1f} MB/s{eta_str})", t_line)
                     else:
-                        save(True, int((idx / len(models)) * 100), f"{m} ({idx+1}/{len(models)}): {status}")
-        save(False, 100, f"Installed: {', '.join(models)} (0 Idle RAM - container stopped)")
+                        t_line = f"{status} {digest}".strip()
+                        save(True, int((idx / len(models)) * 100), f"{m} ({idx+1}/{len(models)}): {status}", t_line)
+        save(False, 100, f"Installed: {', '.join(models)} (0 Idle RAM - container stopped)", "success — container stopped (0 MB idle RAM)")
     except Exception as ex:
-        save(False, 0, f"Error installing models: {ex}")
+        save(False, 0, f"Error installing models: {ex}", f"ERROR: {ex}")
     finally:
         docker_sock("POST", "/containers/ripper-ai-vision/stop")
-
 
 def collect_logs():
     spam_re = re.compile(
@@ -231,3 +266,45 @@ def trigger_stack_update():
         with open(log_path, "a") as lf:
             lf.write(f"[ERROR] {e}\n")
         return False, str(e)
+
+
+def apply_makemkv_min_rip(min_rip_mins):
+    try:
+        mins = max(1, int(float(min_rip_mins or 10)))
+    except Exception:
+        mins = 10
+    secs = str(mins * 60)
+    env_path = "/repo/.env"
+    lines = []
+    if os.path.exists(env_path):
+        with open(env_path, encoding="utf-8", errors="ignore") as f:
+            lines = [l for l in f.readlines() if not l.startswith("MIN_RIP_SECONDS=")]
+    lines.append(f"MIN_RIP_SECONDS={secs}\n")
+    with open(env_path, "w", encoding="utf-8") as f:
+        f.writelines(lines)
+
+    raw = docker_sock("GET", "/containers/makemkv/json")
+    if "Config" not in raw:
+        return
+    cur_env = json.loads(raw).get("Config", {}).get("Env", [])
+    if f"AUTO_DISC_RIPPER_MIN_TITLE_LENGTH={secs}" in cur_env:
+        return
+
+    info = json.loads(docker_sock("GET", "/containers/ripper-ui/json"))
+    host_repo = next((m["Source"] for m in info.get("Mounts", []) if m.get("Destination") == "/repo"), "")
+    proj_name = info.get("Config", {}).get("Labels", {}).get("com.docker.compose.project", "blinkys-auto-dvd-ripper")
+    if not host_repo:
+        return
+    docker_sock("DELETE", "/containers/ripper-makemkv-reconfig?force=true")
+    payload = json.dumps({
+        "Image": "docker:cli",
+        "WorkingDir": "/repo",
+        "Cmd": ["sh", "-c", f"docker compose -p {proj_name} up -d --no-deps makemkv"],
+        "HostConfig": {
+            "AutoRemove": True,
+            "Binds": ["/var/run/docker.sock:/var/run/docker.sock", f"{host_repo}:/repo"],
+        },
+    })
+    created = json.loads(docker_sock("POST", "/containers/create?name=ripper-makemkv-reconfig", timeout=15, body=payload))
+    if created.get("Id"):
+        docker_sock("POST", f"/containers/{created['Id']}/start")

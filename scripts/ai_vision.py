@@ -29,13 +29,18 @@ def pick_secondary_ollama_model(primary_model, cfg):
 
 
 def build_vision_prompt(video_path):
-    raw_stem = os.path.splitext(os.path.basename(video_path))[0]
+    base_name = os.path.basename(video_path)
+    raw_stem, _ = os.path.splitext(base_name)
+    if " - " in raw_stem:
+        raw_stem, _ = raw_stem.split(" - ", 1)
     hint = re.sub(
-        r"(_AI_HOLD|_SHORT_\d+m|\s*\(Unmatched\)|[-_\s]*(?:[A-Z]\d+_)?[tT]\d+$)",
+        r"(_AI_HOLD|_SHORT_\d+m|\s*\(Unmatched\)|\b(USA|DES|4X3|WS|FS|PS|AC|DC)\b|"
+        r"[-_\s]*\b[A-Z]\d+\b|[-_\s]*[tT]\d+$)",
         "",
         clean_disc_name(raw_stem),
         flags=re.I,
-    ).strip()
+    )
+    hint = re.sub(r"\s+", " ", hint).strip()
     junk = {
         "dvd video", "disc 1", "disc 2", "video ts", "movie",
         "video", "disc", "dvd", "main", "unknown", "unidentified",
@@ -56,7 +61,6 @@ def build_vision_prompt(video_path):
             f"frames): '{hint}'."
         )
     return prompt
-
 
 def identify_with_ai(video_path, duration_secs, out_dir, cfg, model_name=None):
     provider = cfg.get("AI_PROVIDER", "none")

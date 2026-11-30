@@ -15,6 +15,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from hardware import SYSTEM_DIR, MEDIA_DIR, detect_hardware, sys_metrics, installed_ai_models
 from docker_ctrl import (
+    apply_makemkv_min_rip,
     get_container_states, restart_container_worker,
     pull_ollama_models_worker, collect_logs,
     check_repo_update, trigger_stack_update,
@@ -31,8 +32,35 @@ scheduler = BackgroundScheduler()
 ACTION_STATE = {"task": "System", "status": "idle", "detail": "All controls ready", "updated": ""}
 
 
+UI_DEFAULTS = {
+    "IDENTIFY_MODE": "db_then_ai",
+    "PRIMARY_DB": "tmdb",
+    "TMDB_TOKEN": "",
+    "AI_PROVIDER": "local_ollama",
+    "LOCAL_AI_MODEL": "gemma3:4b",
+    "SECONDARY_AI_MODEL": "moondream",
+    "AI_API_KEY": "",
+    "ENABLE_SILENT_QUARANTINE": "true",
+    "ENABLE_DTS_CONVERSION": "true",
+    "ENABLE_RAW_AUDIO_BACKUP": "true",
+    "MIN_RIP_MINS": "10",
+    "ENABLE_RUNTIME_CHECK": "true",
+    "MIN_RUNTIME_MINS": "45",
+    "ENABLE_QUALITY_SORT": "true",
+    "MIN_VIDEO_HEIGHT": "300",
+    "MIN_VIDEO_BITRATE_KBPS": "400",
+    "ENABLE_UNMATCHED_SNAPSHOTS": "true",
+    "SAVE_MOVIE_INFO_TXT": "true",
+    "AUTO_ORGANIZE_ENABLED": "false",
+    "AUTO_ORGANIZE_TIME": "03:00",
+    "GPU_ACCEL": "cpu",
+    "MAX_CPU_PERCENT": "100",
+    "DRIVE_MODE": "sequential",
+    "MAX_CONCURRENT_DRIVES": "2",
+}
+
 def read_conf():
-    cfg = {}
+    cfg = dict(UI_DEFAULTS)
     if os.path.exists(CONF_FILE):
         with open(CONF_FILE, encoding="utf-8", errors="ignore") as f:
             for line in f:
@@ -129,6 +157,8 @@ def restart_container(name: str):
     if name not in ("makemkv", "handbrake", "ripper-filebrowser"):
         return JSONResponse({"ok": False, "error": "Invalid container"}, status_code=400)
     threading.Thread(target=restart_container_worker, args=(name, ACTION_STATE), daemon=True).start()
+    if "MIN_RIP_MINS" in data:
+        apply_makemkv_min_rip(data["MIN_RIP_MINS"])
     return {"ok": True}
 
 
