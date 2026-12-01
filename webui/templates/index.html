@@ -73,6 +73,7 @@
         <label style="display:inline-block;margin-right:10px;"><input type="checkbox" id="lg-aud" checked> Audio Audits</label>
         <label style="display:inline-block;margin-right:10px;"><input type="checkbox" id="lg-hb" checked> HandBrake</label>
         <label style="display:inline-block;margin-right:10px;"><input type="checkbox" id="lg-org" checked> Organizer</label>
+        <label style="display:inline-block;margin-right:10px;"><input type="checkbox" id="lg-ren" checked> Rename History</label>
         <label style="display:inline-block;margin-right:12px;color:#fcd34d;"><input type="checkbox" id="lg-srv"> Save Copy to Server</label>
         <button onclick="loadLogs()">Refresh</button> <button onclick="exportReport()">Download .TXT Report</button>
       </div>
@@ -81,6 +82,7 @@
         <div style="min-width:0;"><div style="color:#34d399;font-size:12px;margin-bottom:4px;">Audio Audits & Backups</div><pre id="box-aud" style="width:100%;box-sizing:border-box;"></pre></div>
         <div style="min-width:0;"><div style="color:#fbbf24;font-size:12px;margin-bottom:4px;">HandBrake Log</div><pre id="box-hb" style="width:100%;box-sizing:border-box;"></pre></div>
         <div style="min-width:0;"><div style="color:#38bdf8;font-size:12px;margin-bottom:4px;">Organizer Log</div><pre id="box-org" style="width:100%;box-sizing:border-box;"></pre></div>
+        <div style="min-width:0;grid-column:1 / -1;"><div style="color:#a78bfa;font-size:12px;margin-bottom:4px;">Rename History Log (Filename &amp; AI Cleanup Trail)</div><pre id="box-ren" style="width:100%;box-sizing:border-box;"></pre></div>
       </div>
     </section>
     <section id="sec-setup" class="hidden">
@@ -276,8 +278,8 @@
         } catch (e) { clearInterval(t); }
       }, 2000);
     }
-    async function loadLogs() { const l = await (await fetch('/api/logs')).json(); ['mkv','aud','hb','org'].forEach((k,i) => document.getElementById('box-'+k).innerText = l[['makemkv','audio','handbrake','organizer'].at(i)]); }
-    function exportReport() { const s = ['mkv','aud','hb','org'].map((k,i) => document.getElementById('lg-'+k).checked ? ['makemkv','audio','handbrake','organizer'].at(i) : '').filter(Boolean).join(','); window.location = `/api/logs/export?sections=${s}&save_server=${document.getElementById('lg-srv').checked}`; }
+    async function loadLogs() { const l = await (await fetch('/api/logs')).json(); ['mkv','aud','hb','org','ren'].forEach((k,i) => document.getElementById('box-'+k).innerText = l[['makemkv','audio','handbrake','organizer','renames'].at(i)] || ''); }
+    function exportReport() { const s = ['mkv','aud','hb','org','ren'].map((k,i) => document.getElementById('lg-'+k).checked ? ['makemkv','audio','handbrake','organizer','renames'].at(i) : '').filter(Boolean).join(','); window.location = `/api/logs/export?sections=${s}&save_server=${document.getElementById('lg-srv').checked}`; }
     function toggleDrivesInput() { const seq = document.getElementById('cfg-DRIVE_MODE').value === 'sequential'; const inp = document.getElementById('cfg-MAX_CONCURRENT_DRIVES'); inp.disabled = seq; document.getElementById('lbl-max-drives').style.opacity = seq ? '0.45' : '1'; }
     async function loadSetup() { const c = await (await fetch('/api/config')).json(); Object.entries(c).forEach(([k,v]) => { const el = document.getElementById('cfg-'+k); if (!el) return; el.type === 'checkbox' ? el.checked = (v === 'true') : el.value = v; if (k === 'MAX_CPU_PERCENT') document.getElementById('cpu-slider-val').innerText = v + '%'; }); toggleDrivesInput(); }
     async function saveSetup() { const out = {}; document.querySelectorAll('[id^="cfg-"]').forEach(el => { out[el.id.replace('cfg-','')] = el.type === 'checkbox' ? String(el.checked) : el.value; }); await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(out)}); alert('Settings saved!'); }

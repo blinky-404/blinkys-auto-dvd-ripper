@@ -196,6 +196,7 @@ def collect_logs():
         "audio": _read_tail(os.path.join(logs_dir, "audio_audit.log")) or "No audio audits yet.",
         "handbrake": hb_log or "No HandBrake logs yet.",
         "organizer": _read_tail(os.path.join(logs_dir, "organizer.log")) or "No Organizer logs yet.",
+        "renames": _read_tail(os.path.join(logs_dir, "rename_history.log")) or "No file renames logged yet.",
     }
 
 
