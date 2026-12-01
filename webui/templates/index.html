@@ -8,7 +8,7 @@
 </head>
 <body>
   <aside>
-    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.3.0 Control Center</p></div>
+    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.3.1 Control Center</p></div>
     <nav>
       <button class="active" onclick="tab('dash',this)">Dashboard</button>
       <button onclick="tab('mkv',this)">MakeMKV</button>
@@ -260,7 +260,22 @@
     tab('files', document.querySelectorAll('nav button').item(3));
   }
   async function restartSvc(s) { await fetch('/api/restart/'+s, {method:'POST'}); poll(); }
-    async function runOrg() { await fetch('/api/organize', {method:'POST'}); setTimeout(poll, 1500); }
+    async function runOrg() {
+      const feed = document.getElementById('dash-feed');
+      if (feed) feed.innerHTML = '<div style="color:#38bdf8;font-weight:600;">Organizer started — inspecting & identifying files...</div>' + feed.innerHTML;
+      await fetch('/api/organize', {method:'POST'});
+      const t = setInterval(async () => {
+        try {
+          const st = await (await fetch('/api/action_status')).json();
+          if (st.task === 'Organizer' && st.status === 'running') {
+            if (feed) feed.innerHTML = `<div style="color:#38bdf8;font-weight:600;">Organizer: ${st.detail} (${st.updated})</div>`;
+          } else {
+            clearInterval(t);
+            poll();
+          }
+        } catch (e) { clearInterval(t); }
+      }, 2000);
+    }
     async function loadLogs() { const l = await (await fetch('/api/logs')).json(); ['mkv','aud','hb','org'].forEach((k,i) => document.getElementById('box-'+k).innerText = l[['makemkv','audio','handbrake','organizer'].at(i)]); }
     function exportReport() { const s = ['mkv','aud','hb','org'].map((k,i) => document.getElementById('lg-'+k).checked ? ['makemkv','audio','handbrake','organizer'].at(i) : '').filter(Boolean).join(','); window.location = `/api/logs/export?sections=${s}&save_server=${document.getElementById('lg-srv').checked}`; }
     function toggleDrivesInput() { const seq = document.getElementById('cfg-DRIVE_MODE').value === 'sequential'; const inp = document.getElementById('cfg-MAX_CONCURRENT_DRIVES'); inp.disabled = seq; document.getElementById('lbl-max-drives').style.opacity = seq ? '0.45' : '1'; }

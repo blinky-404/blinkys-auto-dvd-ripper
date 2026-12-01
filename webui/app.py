@@ -147,8 +147,31 @@ def api_status():
     }
 
 
+def _organizer_lock_active():
+    lp = "/tmp/organize-rips.lock"
+    if not os.path.exists(lp):
+        return False
+    try:
+        import fcntl
+        with open(lp, "w") as fp:
+            fcntl.flock(fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fp, fcntl.LOCK_UN)
+            return False
+    except BlockingIOError:
+        return True
+    except Exception:
+        return False
+
+
 @app.get("/api/action_status")
 def api_action_status():
+    if _organizer_lock_active():
+        return {
+            "task": "Organizer",
+            "status": "running",
+            "detail": "Inspecting & identifying files (AI Vision / DB)...",
+            "updated": datetime.now().strftime("%H:%M:%S"),
+        }
     return ACTION_STATE
 
 
