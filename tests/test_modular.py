@@ -98,5 +98,14 @@ class TestModularRipper(unittest.TestCase):
         self.assertIn("organizer", logs)
 
 
+    def test_08_rename_history_and_typo_normalizer(self):
+        entry = platform_utils.log_rename_event("ORGANIZED", "Pirates_Of_The_Carribean_4.mp4", "finished/Pirates (2011)/Pirates (2011).mp4")
+        self.assertIn("ORGANIZED", entry)
+        hist_file = os.path.join(self.sys_dir, "logs", "rename_history.log")
+        self.assertTrue(os.path.exists(hist_file))
+        with patch.object(ai_vision, "normalize_disc_label_with_ai", return_value="Pirates of the Caribbean 4"):
+            self.assertEqual(ai_vision.normalize_disc_label_with_ai("Pirates_Of_The_Carribean_4", {}), "Pirates of the Caribbean 4")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -175,3 +175,79 @@ def identify_with_ai(video_path, duration_secs, out_dir, cfg, model_name=None):
             srv.terminate()
             srv.wait(timeout=5)
     return None
+
+
+def normalize_disc_label_with_ai(raw_label, cfg):
+    provider = cfg.get("AI_PROVIDER", "none")
+    if provider == "none" or not raw_label:
+        return None
+    cleaned = re.sub(
+        r"(_AI_HOLD|_SHORT_\d+m|\s*\(Unmatched\)|\b(USA|DES|4X3|WS|FS|PS|AC|DC)\b|"
+        r"[-_\\s]*\b[A-Z]\d+\b|[-_\\s]*[tT]\d+$)",
+        "",
+        clean_disc_name(raw_label),
+        flags=re.I,
+    )
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) <= 2:
+        return None
+    prompt = (
+        "Fix any spelling mistakes, missing spaces, or glued words in this DVD/Blu-ray "
+        "disc label so it is a clean movie or TV show title. Reply ONLY with the corrected "
+        f"title (no quotes or extra text). Disc label: '{cleaned}'"
+    )
+    obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
+    model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
+    env = dict(
+        os.environ,
+        OLLAMA_MODELS=os.path.join(SYSTEM_DIR, "ollama/models"),
+        OLLAMA_HOST="127.0.0.1:11434",
+    )
+    srv = None
+    try:
+        if provider == "local_ollama" and os.path.exists(obin):
+            srv = subprocess.Popen(
+                [obin, "serve"], env=env,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            for _ in range(15):
+                try:
+                    urllib.request.urlopen(f"{OLLAMA_HOST}/", timeout=1)
+                    break
+                except Exception:
+                    time.sleep(0.5)
+            payload = json.dumps({
+                "model": model, "prompt": prompt, "stream": False,
+                "keep_alive": "2m", "options": {"num_predict": 24, "temperature": 0.0},
+            }).encode()
+            req = urllib.request.Request(
+                f"{OLLAMA_HOST}/api/generate", data=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                ans = json.loads(resp.read().decode()).get("response", "").strip()
+        elif provider == "gemini" and cfg.get("GEMINI_API_KEY"):
+            body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
+            req = urllib.request.Request(
+                f"{GEMINI_BASE}{cfg['GEMINI_API_KEY']}", data=body,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode())
+                cand = (data.get("candidates") or [{}])
+                part = (cand.get("content", {}).get("parts") or [{}])
+                ans = part.get("text", "").strip()
+        else:
+            return None
+
+        fixed = re.sub(r'[\\/:*?"<>|\'"]', "", ans).strip()
+        if fixed and fixed.lower() != cleaned.lower() and len(fixed) <= 80:
+            log(f"   -> AI label typo cleanup: '{cleaned}' -> '{fixed}'")
+            return fixed
+    except Exception as ex:
+        log(f"   -> AI label cleanup skipped: {ex}")
+    finally:
+        if srv:
+            srv.terminate()
+            srv.wait(timeout=5)
+    return None

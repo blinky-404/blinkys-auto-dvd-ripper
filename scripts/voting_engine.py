@@ -2,9 +2,9 @@ import os
 import re
 import time
 import shutil
-from platform_utils import current_cpu_pct, log
+from platform_utils import current_cpu_pct, log, log_rename_event
 from metadata_lookup import query_database, get_tmdb_runtime
-from ai_vision import identify_with_ai, pick_secondary_ollama_model
+from ai_vision import identify_with_ai, pick_secondary_ollama_model, normalize_disc_label_with_ai
 
 
 def resolve_title_consensus(fpath, fname, info, query, cfg):
@@ -17,6 +17,11 @@ def resolve_title_consensus(fpath, fname, info, query, cfg):
     tmdb_cand = None
     if mode in ("db_only", "db_then_ai") and query:
         tmdb_cand = query_database(query, info.get("duration_mins", 0), cfg)
+        if not tmdb_cand and mode == "db_then_ai" and current_cpu_pct() < 70.0:
+            fixed_q = normalize_disc_label_with_ai(stem, cfg)
+            if fixed_q and fixed_q.lower() != query.lower():
+                log_rename_event("AI_TYPO_FIX", query, fixed_q, fname)
+                tmdb_cand = query_database(fixed_q, info.get("duration_mins", 0), cfg)
 
     if tmdb_cand:
         factors_log.append(f"TMDB='{tmdb_cand}'")
@@ -43,6 +48,7 @@ def resolve_title_consensus(fpath, fname, info, query, cfg):
                     os.path.dirname(fpath), f"{stem}_AI_HOLD{ext}"
                 )
                 shutil.move(fpath, hold_path)
+                log_rename_event("AI_HOLD", fname, f"{stem}_AI_HOLD{ext}", f"CPU {cpu_now}%")
                 log(
                     f"   -> CPU load at {cpu_now}% (>= 70%); tagged "
                     f"{stem}_AI_HOLD{ext} in to_organize/ until CPU < 70%."

@@ -94,3 +94,14 @@ def single_instance_lock(lock_path="/tmp/organize-rips.lock"):
             fp.close()
         except Exception:
             pass
+
+
+def log_rename_event(stage, src_name, dst_name, note=""):
+    os.makedirs(os.path.join(SYSTEM_DIR, "logs"), exist_ok=True)
+    hist_path = os.path.join(SYSTEM_DIR, "logs", "rename_history.log")
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    suffix = f" ({note})" if note else ""
+    line = f"[{ts}] [{stage}] {src_name} -> {dst_name}{suffix}\n"
+    with open(hist_path, "a", encoding="utf-8") as f:
+        f.write(line)
+    return line.strip()

@@ -1,7 +1,7 @@
 import os
 import re
 import shutil
-from platform_utils import MEDIA_DIR, log
+from platform_utils import MEDIA_DIR, log, log_rename_event
 
 
 def _split_disc_stem(stem):
@@ -15,6 +15,7 @@ def quarantine_silent_and_rescue_raw(fpath, fname):
     stem, ext = os.path.splitext(fname)
     dest = os.path.join(MEDIA_DIR, "quarantine", "no_audio", f"{stem}_NO_AUDIO{ext}")
     shutil.move(fpath, dest)
+    log_rename_event("QUARANTINE_NO_AUDIO", fname, f"quarantine/no_audio/{os.path.basename(dest)}")
     log("   -> QUARANTINED to quarantine/no_audio/ (0 audio tracks)")
     disc_prefix, raw_stem = _split_disc_stem(stem)
     raw_base = os.path.join(MEDIA_DIR, "raw")
@@ -31,6 +32,7 @@ def quarantine_silent_and_rescue_raw(fpath, fname):
                     f"{c_stem}_AUDIO_PROBLEM.mkv",
                 )
                 shutil.move(os.path.join(r_root, cand), dest_ap)
+                log_rename_event("RAW_RESCUE", f"raw/{os.path.basename(r_root)}/{cand}", f"quarantine/audio_problems/{os.path.basename(dest_ap)}")
                 log(f"   -> Rescued raw MKV to quarantine/audio_problems/{os.path.basename(dest_ap)}")
         if not os.listdir(r_root):
             os.rmdir(r_root)
@@ -69,6 +71,7 @@ def route_media_file(fpath, fname, title, info, is_short, is_low, tmp_snap, cfg)
         else f"{safe}{ext}"
     )
     shutil.move(fpath, os.path.join(dest_dir, out_name))
+    hist_entry = log_rename_event("ORGANIZED", fname, f"{base_bucket}/{safe}/{out_name}")
     cleanup_raw_source(stem)
 
     if tmp_snap and os.path.exists(tmp_snap):
@@ -86,6 +89,7 @@ def route_media_file(fpath, fname, title, info, is_short, is_low, tmp_snap, cfg)
             f"Bitrate: {info['bitrate_kbps']} kbps\n"
             f"Runtime: {info['duration_mins']} mins\n"
             f"Audio: {audio_str}\n"
+            f"History: {hist_entry}\n"
         )
         with open(os.path.join(dest_dir, f"{safe}_info.txt"), "w", encoding="utf-8") as tf:
             tf.write(info_txt)
