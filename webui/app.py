@@ -108,8 +108,27 @@ def sync_scheduler():
         scheduler.add_job(run_organizer_job, "cron", hour=int(hr), minute=int(mn), id="daily_org")
 
 
+def _bootstrap_first_run():
+    for sub in (
+        "raw", "to_organize", "finished",
+        "quarantine/no_audio", "quarantine/low_quality", "quarantine/audio_problems",
+    ):
+        os.makedirs(os.path.join(MEDIA_DIR, sub), exist_ok=True)
+    for sys_sub in ("config", "logs", "filebrowser", "makemkv", "handbrake/hooks"):
+        os.makedirs(os.path.join(SYSTEM_DIR, sys_sub), exist_ok=True)
+    if not os.path.exists(CONF_FILE):
+        write_conf(dict(UI_DEFAULTS))
+    hook_src = "/app/scripts/handbrake-post-conversion.sh"
+    hook_dst = os.path.join(SYSTEM_DIR, "handbrake", "hooks", "post_conversion.sh")
+    if os.path.exists(hook_src) and not os.path.exists(hook_dst):
+        import shutil
+        shutil.copyfile(hook_src, hook_dst)
+        os.chmod(hook_dst, 0o755)
+
+
 @app.on_event("startup")
 def on_startup():
+    _bootstrap_first_run()
     if not scheduler.running:
         scheduler.start()
     sync_scheduler()

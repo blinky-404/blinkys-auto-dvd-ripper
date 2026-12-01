@@ -10,6 +10,7 @@ x-logging: &default-logging
 
 services:
   ripper-ui:
+    image: ghcr.io/blinky-404/blinkys-auto-dvd-ripper-ui:latest
     logging: *default-logging
     build:
       context: .
