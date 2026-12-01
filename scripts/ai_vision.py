@@ -181,20 +181,25 @@ def normalize_disc_label_with_ai(raw_label, cfg):
     provider = cfg.get("AI_PROVIDER", "none")
     if provider == "none" or not raw_label:
         return None
+    cleaned = clean_disc_name(raw_label)
+    cleaned = re.sub(r"\(\s*Unmatched\s*\)", "", cleaned, flags=re.I)
     cleaned = re.sub(
-        r"(_AI_HOLD|_SHORT_\d+m|\s*\(Unmatched\)|\b(USA|DES|4X3|WS|FS|PS|AC|DC)\b|"
-        r"[-_\\s]*\b[A-Z]\d+\b|[-_\\s]*[tT]\d+$)",
+        r"(\bAI\s*HOLD\b|\bSHORT\s*\d+m\b|\b(USA|DES|4X3|WS|FS|PS|AC|DC)\b|"
+        r"[-_\s]*\b[A-Z]\d+\b|[-_\s]*[tT]\d+$)",
         "",
-        clean_disc_name(raw_label),
+        cleaned,
         flags=re.I,
     )
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if len(cleaned) <= 2:
         return None
     prompt = (
-        "Fix any spelling mistakes, missing spaces, or glued words in this DVD/Blu-ray "
-        "disc label so it is a clean movie or TV show title. Reply ONLY with the corrected "
-        f"title (no quotes or extra text). Disc label: '{cleaned}'"
+        "Normalize this DVD/Blu-ray disc label into the real official movie or TV show title. "
+        "Expand shorthand like standalone 'N' to 'and' when appropriate (for example, "
+        "'HARRY N HENDERSONS' -> 'Harry and the Hendersons'), fix spelling typos "
+        "(e.g. 'Carribean' -> 'Caribbean'), and separate smashed words. "
+        "Reply ONLY with the clean official title (no quotes or extra text). "
+        f"Disc label: '{cleaned}'"
     )
     obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
     model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
