@@ -15,6 +15,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from hardware import SYSTEM_DIR, MEDIA_DIR, detect_hardware, sys_metrics, installed_ai_models
 from docker_ctrl import (
+    docker_sock,
     apply_makemkv_min_rip,
     get_container_states, restart_container_worker,
     pull_ollama_models_worker, collect_logs,
