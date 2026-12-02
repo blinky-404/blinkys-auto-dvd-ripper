@@ -194,11 +194,10 @@ def normalize_disc_label_with_ai(raw_label, cfg):
     if len(cleaned) <= 2:
         return None
     prompt = (
-        "Normalize this DVD/Blu-ray disc label into the real official movie or TV show title. "
-        "Expand shorthand like standalone 'N' to 'and' when appropriate (for example, "
-        "'HARRY N HENDERSONS' -> 'Harry and the Hendersons'), fix spelling typos "
-        "(e.g. 'Carribean' -> 'Caribbean'), and separate smashed words. "
-        "Reply ONLY with the clean official title (no quotes or extra text). "
+        "Clean up this DVD or Blu-ray disc label into a properly spaced, correctly spelled "
+        "movie or TV title. If a standalone 'N' connects two words, expand it to 'and'. "
+        "Separate glued words and fix spelling typos, but NEVER replace the title with a "
+        "different movie. Reply ONLY with the cleaned title (no quotes or extra text). "
         f"Disc label: '{cleaned}'"
     )
     obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
