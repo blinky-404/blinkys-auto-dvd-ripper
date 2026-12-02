@@ -72,6 +72,7 @@ services:
       - ${SYSTEM_DIR:-${DATA_DIR:-/DATA}/ripper_system}/makemkv:/config
       - ${MEDIA_DIR:-${DATA_DIR:-/DATA}/ripper_media}/raw:/output
       - ${MEDIA_DIR:-${DATA_DIR:-/DATA}/ripper_media}:/storage
+      - ${SYSTEM_DIR:-${DATA_DIR:-/DATA}/ripper_system}:/sysdata
       - /dev:/dev
 
   handbrake:

@@ -312,11 +312,33 @@ def apply_makemkv_min_rip(min_rip_mins):
 
 
 def apply_handbrake_bypass(skip):
+    sys_dir = os.environ.get("SYSTEM_DIR", "/data/system")
+    hook_dir = os.path.join(sys_dir, "makemkv", "hooks")
+    os.makedirs(hook_dir, exist_ok=True)
+    hook_path = os.path.join(hook_dir, "post_conversion.sh")
+    hook_script = """#!/bin/sh
+CONF="/sysdata/config/organizer.conf"
+LOG="/sysdata/logs/rename_history.log"
+SKIP=$(grep -E '^SKIP_HANDBRAKE=' "$CONF" 2>/dev/null | tail -n1 | cut -d'=' -f2 | tr -d '"' | tr -d "'" | tr -d ' ')
+[ "$SKIP" = "true" ] || exit 0
+mkdir -p /storage/to_organize /sysdata/logs
+TS=$(date '+%Y-%m-%d %H:%M:%S')
+for DIR in /storage/raw/*; do
+    [ -d "$DIR" ] || continue
+    DISC=$(basename "$DIR")
+    for F in "$DIR"/*.mkv "$DIR"/*.mp4 "$DIR"/*.m4v; do
+        [ -f "$F" ] || continue
+        FN=$(basename "$F")
+        DEST="/storage/to_organize/${DISC} - ${FN}"
+        mv "$F" "$DEST" && echo "[$TS] [REMUX_BYPASS] raw/${DISC}/${FN} -> to_organize/${DISC} - ${FN} (MakeMKV hook)" >> "$LOG"
+    done
+    rmdir "$DIR" 2>/dev/null || true
+done
+"""
+    with open(hook_path, "w", encoding="utf-8") as f:
+        f.write(hook_script)
+    os.chmod(hook_path, 0o755)
+
     raw = docker_sock("GET", "/containers/handbrake/json")
-    if "State" not in raw:
-        return
-    running = json.loads(raw).get("State", {}).get("Running", False)
-    if skip and running:
-        docker_sock("POST", "/containers/handbrake/stop?t=10", timeout=20)
-    elif not skip and not running:
+    if "State" in raw and not json.loads(raw).get("State", {}).get("Running", False):
         docker_sock("POST", "/containers/handbrake/start", timeout=20)
