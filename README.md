@@ -65,7 +65,7 @@ Because `ripper-ui` publishes a pre-built container image (`ghcr.io/blinky-404/b
 ### Option B: Debian / Ubuntu / Linux Server (3 Terminal Commands)
 Cloning the repository enables the **1-Click Web UI Updater** inside **Setup & Toggles**:
 ```bash
-git clone https://://github.com
+git clone https://github.com/blinky-404/blinkys-auto-dvd-ripper.git
 cd blinkys-auto-dvd-ripper
 docker compose up -d
 ```
