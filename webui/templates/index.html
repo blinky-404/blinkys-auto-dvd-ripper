@@ -8,7 +8,7 @@
 </head>
 <body>
   <aside>
-    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.3.1 Control Center</p></div>
+    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.4.0-dev Control Center</p></div>
     <nav>
       <button class="active" onclick="tab('dash',this)">Dashboard</button>
       <button onclick="tab('mkv',this)">MakeMKV</button>
@@ -121,7 +121,8 @@
         </div>
         <div style="background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:16px;">
           <div style="font-weight:700;color:#38bdf8;margin-bottom:10px;">2. Filters, Schedule & Hardware</div>
-          <label><input type="checkbox" id="cfg-ENABLE_SILENT_QUARANTINE"> Quarantine Silent Files <span title="Moves 0-audio files to quarantine/no_audio/ so HandBrake never crashes" onmousedown="event.preventDefault();event.stopPropagation();" onclick="event.preventDefault();event.stopPropagation();const b=document.getElementById('tip-box');b.innerText='💡 '+this.title;b.classList.remove('hidden');" style="cursor:pointer;color:#38bdf8;font-weight:bold;padding:0 4px;">[?]</span> (0 audio tracks)</label>
+          <label><input type="checkbox" id="cfg-SKIP_HANDBRAKE"> Skip HandBrake (Keep Original .MKV Remux) <span title="Bypasses HandBrake compression and routes untouched MakeMKV .mkv rips straight to the Organizer with lossless audio intact" onmousedown="event.preventDefault();event.stopPropagation();" onclick="event.preventDefault();event.stopPropagation();const b=document.getElementById('tip-box');b.innerText='💡 '+this.title;b.classList.remove('hidden');" style="cursor:pointer;color:#38bdf8;font-weight:bold;padding:0 4px;">[?]</span></label>
+        <label><input type="checkbox" id="cfg-ENABLE_SILENT_QUARANTINE"> Quarantine Silent Files <span title="Moves 0-audio files to quarantine/no_audio/ so HandBrake never crashes" onmousedown="event.preventDefault();event.stopPropagation();" onclick="event.preventDefault();event.stopPropagation();const b=document.getElementById('tip-box');b.innerText='💡 '+this.title;b.classList.remove('hidden');" style="cursor:pointer;color:#38bdf8;font-weight:bold;padding:0 4px;">[?]</span> (0 audio tracks)</label>
           <label><input type="checkbox" id="cfg-ENABLE_DTS_CONVERSION"> Auto-Convert DTS <span title="Converts DTS/PCM tracks to AAC before HandBrake encodes" onmousedown="event.preventDefault();event.stopPropagation();" onclick="event.preventDefault();event.stopPropagation();const b=document.getElementById('tip-box');b.innerText='💡 '+this.title;b.classList.remove('hidden');" style="cursor:pointer;color:#38bdf8;font-weight:bold;padding:0 4px;">[?]</span> / PCM Audio to AAC</label>
           <label><input type="checkbox" id="cfg-ENABLE_RAW_AUDIO_BACKUP"> Save Untouched .MKV Audio Backup</label>
           <label>MakeMKV Min Rip Length (mins): <input type="number" id="cfg-MIN_RIP_MINS" min="1" max="240" style="width:82px;min-width:82px;padding:4px 8px;text-align:center;"></label>

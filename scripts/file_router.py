@@ -1,3 +1,4 @@
+import time
 import os
 import re
 import shutil
@@ -95,3 +96,39 @@ def route_media_file(fpath, fname, title, info, is_short, is_low, tmp_snap, cfg)
             tf.write(info_txt)
 
     log(f"   -> Routed to {base_bucket}/{safe}/")
+
+
+
+def promote_raw_remuxes():
+    raw_base = os.path.join(MEDIA_DIR, "raw")
+    fin_dir = os.path.join(MEDIA_DIR, "to_organize")
+    os.makedirs(fin_dir, exist_ok=True)
+    moved = 0
+    if not os.path.isdir(raw_base):
+        return moved
+    now = time.time()
+    for r_root, _, r_files in sorted(os.walk(raw_base, topdown=False)):
+        for fn in sorted(r_files):
+            if not fn.lower().endswith((".mkv", ".mp4", ".m4v")) or fn.startswith("."):
+                continue
+            src = os.path.join(r_root, fn)
+            try:
+                if now - os.path.getmtime(src) < 30:
+                    continue
+            except OSError:
+                continue
+            disc = os.path.basename(r_root) if r_root != raw_base else ""
+            out_name = f"{disc} - {fn}" if disc and not fn.startswith(f"{disc} - ") else fn
+            dst = os.path.join(fin_dir, out_name)
+            shutil.move(src, dst)
+            rel_src = f"raw/{disc}/{fn}" if disc else f"raw/{fn}"
+            log_rename_event("REMUX_BYPASS", rel_src, f"to_organize/{out_name}", "HandBrake bypassed")
+            log(f"   -> Remux bypass: {rel_src} -> to_organize/{out_name}")
+            moved += 1
+        if r_root != raw_base:
+            try:
+                if not os.listdir(r_root):
+                    os.rmdir(r_root)
+            except OSError:
+                pass
+    return moved

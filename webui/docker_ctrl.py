@@ -309,3 +309,14 @@ def apply_makemkv_min_rip(min_rip_mins):
     created = json.loads(docker_sock("POST", "/containers/create?name=ripper-makemkv-reconfig", timeout=15, body=payload))
     if created.get("Id"):
         docker_sock("POST", f"/containers/{created['Id']}/start")
+
+
+def apply_handbrake_bypass(skip):
+    raw = docker_sock("GET", "/containers/handbrake/json")
+    if "State" not in raw:
+        return
+    running = json.loads(raw).get("State", {}).get("Running", False)
+    if skip and running:
+        docker_sock("POST", "/containers/handbrake/stop?t=10", timeout=20)
+    elif not skip and not running:
+        docker_sock("POST", "/containers/handbrake/start", timeout=20)

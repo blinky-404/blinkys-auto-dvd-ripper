@@ -15,13 +15,15 @@ from platform_utils import (
 from media_probe import audit_audio_streams, probe_media, evaluate_quality
 from metadata_lookup import resolve_source_title, extract_search_query
 from voting_engine import resolve_title_consensus
-from file_router import quarantine_silent_and_rescue_raw, route_media_file
+from file_router import quarantine_silent_and_rescue_raw, route_media_file, promote_raw_remuxes
 
 
 def process_finished():
     ensure_dirs()
     cfg = load_conf()
     max_lines = int(cfg.get("LOG_MAX_LINES", 500))
+    if cfg.get("SKIP_HANDBRAKE", "false") == "true":
+        promote_raw_remuxes()
     fin_dir = os.path.join(MEDIA_DIR, "to_organize")
     exts = (".mp4", ".mkv", ".m4v")
     files = [
@@ -40,7 +42,8 @@ def process_finished():
             continue
         fname = os.path.basename(fpath)
         stem, _ = os.path.splitext(fname)
-        audit_audio_streams(fpath, fname)
+        if cfg.get("SKIP_HANDBRAKE", "false") != "true":
+            audit_audio_streams(fpath, fname)
 
         if "_AI_HOLD" in stem and current_cpu_pct() >= 70.0:
             continue

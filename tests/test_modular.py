@@ -1,3 +1,4 @@
+import time
 import os
 import sys
 import tempfile
@@ -105,6 +106,20 @@ class TestModularRipper(unittest.TestCase):
         self.assertTrue(os.path.exists(hist_file))
         with patch.object(ai_vision, "normalize_disc_label_with_ai", return_value="Pirates of the Caribbean 4"):
             self.assertEqual(ai_vision.normalize_disc_label_with_ai("Pirates_Of_The_Carribean_4", {}), "Pirates of the Caribbean 4")
+
+
+    def test_09_handbrake_bypass_promote_raw_remuxes(self):
+        disc_dir = os.path.join(self.med_dir, "raw", "TEST_DISC")
+        os.makedirs(disc_dir, exist_ok=True)
+        mkv_path = os.path.join(disc_dir, "B1_t00.mkv")
+        with open(mkv_path, "wb") as f:
+            f.write(b"fake-mkv-data")
+        old_ts = time.time() - 120
+        os.utime(mkv_path, (old_ts, old_ts))
+        moved = file_router.promote_raw_remuxes()
+        self.assertEqual(moved, 1)
+        self.assertTrue(os.path.exists(os.path.join(self.med_dir, "to_organize", "TEST_DISC - B1_t00.mkv")))
+        self.assertFalse(os.path.exists(disc_dir))
 
 
 if __name__ == "__main__":

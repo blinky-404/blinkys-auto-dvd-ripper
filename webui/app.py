@@ -15,6 +15,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from hardware import SYSTEM_DIR, MEDIA_DIR, detect_hardware, sys_metrics, installed_ai_models
 from docker_ctrl import (
+    apply_handbrake_bypass,
     docker_sock,
     apply_makemkv_min_rip,
     get_container_states, restart_container_worker,
@@ -44,6 +45,7 @@ UI_DEFAULTS = {
     "ENABLE_SILENT_QUARANTINE": "true",
     "ENABLE_DTS_CONVERSION": "true",
     "ENABLE_RAW_AUDIO_BACKUP": "true",
+    "SKIP_HANDBRAKE": "false",
     "MIN_RIP_MINS": "10",
     "ENABLE_RUNTIME_CHECK": "true",
     "MIN_RUNTIME_MINS": "45",
@@ -203,6 +205,8 @@ def restart_container(name: str):
     if name not in ("makemkv", "handbrake", "ripper-filebrowser"):
         return JSONResponse({"ok": False, "error": "Invalid container"}, status_code=400)
     threading.Thread(target=restart_container_worker, args=(name, ACTION_STATE), daemon=True).start()
+    if "SKIP_HANDBRAKE" in data:
+        apply_handbrake_bypass(str(data["SKIP_HANDBRAKE"]).lower() == "true")
     if "MIN_RIP_MINS" in data:
         apply_makemkv_min_rip(data["MIN_RIP_MINS"])
     return {"ok": True}
