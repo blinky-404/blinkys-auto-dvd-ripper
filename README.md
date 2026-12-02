@@ -101,8 +101,8 @@ If you are troubleshooting a custom host setup or enabling hardware video encodi
 ls -la /dev/sr* /dev/sg* /dev/dri 2>/dev/null
 ```
 
-* **Optical Drives (`/dev/sr*`, `/dev/sg*`):** Detected and mounted automatically for MakeMKV. If your host assigns unusual SCSI nodes or requires manual mapping, see the official [`jlesage/docker-makemkv` Device Guide](https://github.com).
-* **GPU Hardware Acceleration (`/dev/dri`):** HandBrake uses `/dev/dri` when available for Intel QSV and AMD/Intel VAAPI encoding (and falls back cleanly to CPU encoding if no GPU is passed through). See the official [`jlesage/docker-handbrake` Hardware Acceleration Guide](https://github.com) for host driver details.
+* **Optical Drives (`/dev/sr*`, `/dev/sg*`):** Detected and mounted automatically for MakeMKV. If your host assigns unusual SCSI nodes or requires manual mapping, see the official [`jlesage/docker-makemkv` Device Guide](https://://github.comdocker-makemkv).
+* **GPU Hardware Acceleration (`/dev/dri`):** HandBrake uses `/dev/dri` when available for Intel QSV and AMD/Intel VAAPI encoding (and falls back cleanly to CPU encoding if no GPU is passed through). See the official [`jlesage/docker-handbrake` Hardware Acceleration Guide](https://://github.comdocker-handbrake) for host driver details.
 
 ---
 
