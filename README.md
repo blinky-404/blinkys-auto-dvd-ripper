@@ -1,45 +1,114 @@
-# Blinky's Auto DVD Ripper (`v2.3.0`)
+# Blinky's Auto DVD Ripper
 
-A zero-touch DVD & Blu-ray ripping, encoding, and automatic movie-naming stack designed for first-time home server builders (CasaOS, TrueNAS SCALE, Portainer, Debian, and Ubuntu).
+A zero-touch, self-hosted DVD & Blu-ray ripping, encoding, and automatic media-organizing stack built for home servers (**CasaOS**, **TrueNAS SCALE**, **Portainer**, **Debian**, and **Ubuntu**).
 
-Insert a disc — **MakeMKV** rips it, **HandBrake** compresses it to `.mp4`, and the **Modular Organizer + AI Vision** identifies the movie, verifies its runtime, and files it cleanly into `Title (Year)/Title (Year).mp4`.
+Insert a disc and walk away: **MakeMKV** rips the main feature and ejects the disc, **HandBrake** compresses it with hardware acceleration, and the **Modular Organizer + Local AI Vision** identifies the movie or TV show, verifies its runtime, protects audio tracks, and files it cleanly into a Plex/Jellyfin-ready `Title (Year)/Title (Year).mp4` library.
 
 ---
 
-## Which Ports Does It Use?
-Once installed, open your browser to **`http://<YOUR-SERVER-IP>:8090`**:
+## Dashboard Preview
 
-| Service | Port | What It Does |
+> *Upload a screenshot named `dashboard.png` into `docs/screenshots/` and it will appear automatically here.*
+
+![Live Dashboard](docs/screenshots/dashboard.png)
+
+---
+
+## Core Features
+
+### 1. Zero-Touch Disc Ripping & Encoding
+* **Automatic Rip & Eject:** Insert any DVD or Blu-ray—MakeMKV automatically rips titles meeting your minimum length cutoff (configurable in the Web UI) and ejects the tray when finished.
+* **Automatic HandBrake Encoding:** A post-conversion hook triggers HandBrake to encode raw `.mkv` rips into high-compatibility `.mp4` files using your server's hardware acceleration (**Intel/AMD VAAPI**, **NVIDIA NVENC**, **Intel QSV**, or CPU) while respecting your **Max CPU Cap**.
+* **Multi-Drive Support:** Supports both **Sequential Queue** mode (recommended for USB drives) and **Parallel** ripping across multiple optical drives.
+
+### 2. Accurate Movie & TV Identification (2-of-4 Anti-Mislabeling Guard)
+* **Database Lookup + Runtime Verification:** Queries **TMDB** (and optional **OMDb**) and cross-checks the database runtime against the video file's actual duration (`±4 minutes`) so bonus features or wrong sequels never overwrite real movies.
+* **AI Disc-Label Cleanup:** Automatically expands DVD shorthand (such as `'N'` -> `'and'`), separates smashed words, and fixes studio spelling typos before searching TMDB.
+* **Hardware-Aware Local AI Vision (0 MB Idle RAM):** When a disc label is cryptic or unreadable, the organizer extracts video snapshots and runs local vision models via **Ollama** (`moondream`, `gemma3:4b`)—starting Ollama on demand and unloading it immediately so it uses **0 MB RAM when idle** (with optional Google Gemini cloud fallback).
+* **CPU-Smart Queueing (`_AI_HOLD`):** Defers heavy AI Vision scans automatically whenever CPU load is above `70%` so ripping and encoding never stutter.
+
+### 3. Audio Protection & Quality Quarantines
+* **Silent File Quarantine (`quarantine/no_audio/`):** Automatically detects 0-audio rips before they reach your media library.
+* **DTS / PCM Auto-Rescue (`quarantine/audio_problems/`):** Converts incompatible DTS or legacy PCM tracks to clean AAC audio and optionally preserves an untouched `.mkv` audio backup.
+* **Quality & Short-Clip Routing:** Filters low-resolution/low-bitrate files into `quarantine/low_quality/` and routes featurettes/extras cleanly into `short_videos/`.
+
+### 4. Web Control Center (`:8090`) & Built-In File Manager (`:8091`)
+* **Live Dashboard:** Monitor active rip/encode/organizer status, folder counts, CPU/RAM usage, and recent activity in real time.
+* **Setup & Feature Toggles:** Configure TMDB/OMDb keys, AI Vision models (with automatic hardware compatibility detection and live terminal install progress), MakeMKV minimum rip length, CPU caps, GPU acceleration, and daily schedules—no config file editing required.
+* **Full Audit Trail & Diagnostics:** View live logs for MakeMKV, Audio Rescue, HandBrake, Organizer, and a complete **Rename History Log** (`rename_history.log` + per-movie `_info.txt` receipts), or export a single `.TXT` diagnostic report.
+* **Test Player & 1-Click Updates:** Preview ripped videos right in your browser and update the stack to the latest release with one click.
+
+---
+
+## Service Ports
+
+Once running, open **`http://<YOUR-SERVER-IP>:8090`** in your browser:
+
+| Service | Port | Purpose |
 | :--- | :--- | :--- |
-| **Web Control Center (`ripper-ui`)** | **`8090`** | **Your main dashboard** — settings, logs, test player, updates, and embedded file manager |
-| **Built-in File Manager** | **`8091`** | Browse, rename, or download ripped movies directly in your browser |
-| **MakeMKV Web VNC** | **`5800`** | Disc ripper status (optional — ripping is 100% automatic) |
-| **HandBrake Web VNC** | **`5801`** | Video encoder queue (optional — encoding is 100% automatic) |
+| **Web Control Center (`ripper-ui`)** | **`8090`** | **Main Dashboard** — settings, AI model installer, logs, test player, and updater |
+| **Built-in File Manager** | **`8091`** | Browse, rename, move, or download finished movies in your browser |
+| **MakeMKV Web VNC** | **`5800`** | Optical disc ripper interface (optional — ripping runs automatically) |
+| **HandBrake Web VNC** | **`5801`** | Video encoder queue interface (optional — encoding runs automatically) |
 
 ---
 
-## Easy Installation (Choose Your Server Platform)
+## Easy Installation (Choose Your Platform)
 
 ### Option A: TrueNAS SCALE / Portainer / CasaOS (No Terminal Needed — YAML Paste)
 Because `ripper-ui` publishes a pre-built container image (`ghcr.io/blinky-404/blinkys-auto-dvd-ripper-ui:latest`), you can deploy all 4 containers by pasting **`docker-compose.yml`** directly:
 1. Copy the contents of **`docker-compose.yml`** from this repository.
-2. **TrueNAS SCALE:** Go to **Apps -> Discover Apps -> Custom App -> Install via YAML**, give it a name (e.g., `dvd-ripper`), paste the YAML, and change `/DATA` to your storage pool path (for example `/mnt/tank/media`) if you don't have a `/DATA` folder.
+2. **TrueNAS SCALE:** Go to **Apps -> Discover Apps -> Custom App -> Install via YAML**, name it `dvd-ripper`, paste the YAML, and change `/DATA` to your storage pool path (e.g., `/mnt/tank/media`) if needed.
    - **Portainer:** Go to **Stacks -> Add Stack -> Web editor**, paste `docker-compose.yml`, and click **Deploy the stack**.
-   - **CasaOS:** Click the **+** icon on the App grid -> **Import** -> paste `docker-compose.yml` -> **Submit**.
-3. Wait 1–2 minutes for all 4 containers to start, then open **`http://<YOUR-SERVER-IP>:8090`**. All folders and HandBrake hooks are created automatically on first boot!
+   - **CasaOS:** Click **+** on the App grid -> **Import** -> paste `docker-compose.yml` -> **Submit**.
+3. Wait 1–2 minutes for all 4 containers to start, then open **`http://<YOUR-SERVER-IP>:8090`**. All folders, default config, and HandBrake hooks initialize automatically on first boot.
 
 ### Option B: Debian / Ubuntu / Linux Server (3 Terminal Commands)
-If you want the **1-Click Web UI Update** button enabled inside **Setup & Toggles**, clone the repository onto your server:
+Cloning the repository enables the **1-Click Web UI Updater** inside **Setup & Toggles**:
 ```bash
 git clone https://github.com
 cd blinkys-auto-dvd-ripper
 docker compose up -d
 ```
-*(Optional: To store media somewhere other than `/DATA`, run `DATA_DIR=/mnt/storage docker compose up -d`.)*
+*(Optional: To store media outside `/DATA`, run `DATA_DIR=/mnt/storage docker compose up -d`.)*
 
 ---
 
-## First-Time Setup Checklist (`http://<YOUR-SERVER-IP>:8090`)
-1. Open **Setup & Toggles** -> paste a free **TMDB Read Access Token** -> click **Save Settings**.
-2. *(Optional)* Under **Local AI Vision**, pick a hardware-compatible vision model (such as `gemma3:4b`) and click **Install Selected Local AI Models** (uses **0 MB RAM** when idle).
-3. Insert a DVD or Blu-ray into your optical drive — MakeMKV will rip it, eject the disc when finished, HandBrake will encode it, and the Organizer will sort it into **`finished/Title (Year)/`**.
+## Recommended Beginner Settings (Quick Guide)
+
+After opening **Setup & Toggles** at **`http://<YOUR-SERVER-IP>:8090`**, these starter settings work best for most home servers:
+
+| Setting | Recommended Value | Why It Helps Beginners |
+| :--- | :--- | :--- |
+| **TMDB Read Access Token** | *Your free TMDB v4 token* | Lets the organizer look up official movie/TV titles, release years, and runtimes automatically. |
+| **Identification Mode** | **Database + AI Fallback** | Fast database matching first; only wakes up AI Vision when a disc label is cryptic or unreadable. |
+| **Local AI Vision Model** | **`gemma3:4b`** (or **`moondream`** on 4 GB RAM) | Reads title cards and credits from video frames when disc names are missing—uses **0 MB RAM** when idle. |
+| **MakeMKV Min Rip Length** | **`35`–`40` mins** (Movies) / **`15` mins** (TV) | Skips trailers, studio logos, and short DVD extras before ripping so you save drive time and disk space. |
+| **Organizer Short-Clip Cutoff** | **`45` mins** (Checked) | Keeps bonus featurettes separated into `short_videos/` instead of cluttering your main movie library. |
+| **Quarantine Silent Files & Auto-Convert DTS** | **Checked (`On`)** | Prevents silent/broken rips from reaching Plex/Jellyfin and converts DTS/PCM tracks to universal AAC audio. |
+| **GPU Acceleration** | **AMD / Intel VAAPI** (or **NVIDIA NVENC**) | Offloads video encoding to your iGPU/GPU for much faster encodes and cooler CPU temperatures. |
+| **Max CPU Cap** | **`75%`–`80%`** | Keeps your server responsive for Plex streaming and CasaOS/TrueNAS tasks while HandBrake encodes. |
+| **Multi-Drive Mode** | **Sequential Queue** | Prevents USB bus bottlenecks if you plug in more than one external DVD/Blu-ray drive. |
+
+---
+
+## Folder Layout
+
+```text
+/DATA/ripper_media/
+├── raw/                        # Temporary MakeMKV .mkv rips (auto-cleaned after encoding)
+├── to_organize/                # Encoded .mp4 files queued for identification & sorting
+├── finished/                   # Plex / Jellyfin ready: Movie Title (Year)/Movie Title (Year).mp4
+├── short_videos/               # Bonus features & short clips below the Organizer runtime cutoff
+└── quarantine/
+    ├── no_audio/               # Rips detected with 0 audio tracks
+    ├── low_quality/            # Rips below minimum resolution/bitrate thresholds
+    └── audio_problems/         # Untouched .mkv backups from DTS/PCM audio rescues
+```
+
+---
+
+## Version History
+* **`v2.3.1` (Bug Fix):** Fixed `write_conf()` settings persistence, native Docker socket CPU cap updates, and MakeMKV minimum rip length `.env` synchronization.
+* **`v2.3.0`:** Refactored organizer and Web UI into clean single-purpose modules with automated unit tests, AI disc-label shorthand/typo cleanup, full Rename History audit log & UI card, MakeMKV minimum rip length control, live AI pull terminal output, first-boot auto-setup, and public `ghcr.io` YAML deployment support.
+* **`v2.2.0`:** Added 1-Click Web UI Updater, hardware-compatible AI model filtering, 0 MB idle RAM Ollama lifecycle, and diagnostic `.TXT` report exports.
