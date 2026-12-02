@@ -8,9 +8,8 @@ Insert a disc and walk away: **MakeMKV** rips the main feature and ejects the di
 
 ## Dashboard Preview
 
-> *Upload a screenshot named `dashboard.png` into `docs/screenshots/` and it will appear automatically here.*
+<img width="1919" height="727" alt="Screenshot 2026-12-01 195218" src="https://github.com/user-attachments/assets/38104429-04c8-428a-aa70-ce700ac0c515" />
 
-![Live Dashboard](docs/screenshots/dashboard.png)
 
 ---
 
