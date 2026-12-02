@@ -73,6 +73,8 @@ def read_conf():
 
 def write_conf(updates: dict):
     lines = open(CONF_FILE).readlines() if os.path.exists(CONF_FILE) else []
+    if lines and not lines[-1].endswith('\n'):
+        lines[-1] += '\n'
     seen, new_lines = set(), []
     for line in lines:
         s = line.strip()
@@ -238,6 +240,8 @@ async def save_config(request: Request):
     if 10 <= cpu_pct < 100:
         cpus = round((os.cpu_count() or 2) * (cpu_pct / 100.0), 2)
         subprocess.run(["docker", "update", f"--cpus={cpus}", "handbrake", "makemkv"], capture_output=True)
+    if "MIN_RIP_MINS" in data:
+        apply_makemkv_min_rip(data["MIN_RIP_MINS"])
     return {"ok": True}
 
 
