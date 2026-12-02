@@ -91,9 +91,9 @@ After opening **Setup & Toggles** at **`http://<YOUR-SERVER-IP>:8090`**, these s
 
 ---
 
-* **Optical Drives (`/dev/sr*`, `/dev/sg*`):** Detected and mounted automatically for MakeMKV. If your host assigns unusual SCSI nodes or requires manual mapping, see the official [`jlesage/docker-makemkv` Device Guide](https://github.com)
+* **Optical Drives (`/dev/sr*`, `/dev/sg*`):** Detected and mounted automatically for MakeMKV. If your host assigns unusual SCSI nodes or requires manual mapping, see the official [`jlesage/docker-makemkv` Device Guide](https://github.com/jlesage/docker-makemkv)
 docker-makemkv).
-* **GPU Hardware Acceleration (`/dev/dri`):** HandBrake uses `/dev/dri` when available for Intel QSV and AMD/Intel VAAPI encoding (and falls back cleanly to CPU encoding if no GPU is passed through). See the official [`jlesage/docker-handbrake` Hardware Acceleration Guide](https://github.com)
+* **GPU Hardware Acceleration (`/dev/dri`):** HandBrake uses `/dev/dri` when available for Intel QSV and AMD/Intel VAAPI encoding (and falls back cleanly to CPU encoding if no GPU is passed through). See the official [`jlesage/docker-handbrake` Hardware Acceleration Guide](https://github.com/jlesage/docker-handbrake)
 docker-handbrake) for host driver details.
 
 ## Folder Layout
