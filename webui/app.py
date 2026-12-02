@@ -72,6 +72,7 @@ def read_conf():
 
 
 def write_conf(updates: dict):
+    updates = {k: (','.join(str(x) for x in v) if isinstance(v, list) else v) for k, v in updates.items()}
     lines = open(CONF_FILE).readlines() if os.path.exists(CONF_FILE) else []
     if lines and not lines[-1].endswith('\n'):
         lines[-1] += '\n'
