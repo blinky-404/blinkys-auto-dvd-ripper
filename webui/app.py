@@ -240,7 +240,8 @@ async def save_config(request: Request):
     cpu_pct = int(data.get("MAX_CPU_PERCENT", 100))
     if 10 <= cpu_pct < 100:
         cpus = round((os.cpu_count() or 2) * (cpu_pct / 100.0), 2)
-        subprocess.run(["docker", "update", f"--cpus={cpus}", "handbrake", "makemkv"], capture_output=True)
+        for cname in ("handbrake", "makemkv"):
+            docker_sock("POST", f"/containers/{cname}/update", body=json.dumps({"NanoCpus": int(cpus * 1e9)}))
     if "MIN_RIP_MINS" in data:
         apply_makemkv_min_rip(data["MIN_RIP_MINS"])
     return {"ok": True}
