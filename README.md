@@ -109,13 +109,10 @@ After opening **Setup & Toggles** at **`http://<YOUR-SERVER-IP>:8090`**, these s
 
 ## Development Roadmap (`v2.4.0+`)
 
-Planned upgrades designed to keep the stack beginner-friendly while expanding lossless and TV-box-set workflows:
+Focused upgrades designed to keep the stack beginner-friendly while expanding lossless and TV-box-set workflows:
 
-* **HandBrake Bypass ("Remux / Passthrough") Mode:** A toggle in **Setup & Toggles** to skip HandBrake compression and pass MakeMKV's untouched `.mkv` rips straight to the Organizer—preserving original video quality and lossless audio (`TrueHD`, `DTS-HD MA`) while still running audio checks and TMDB/AI naming.
-* **Dedicated TV Episode Mode (Multi-Episode Disc Intelligence):** A clear **Movie vs. TV Series Mode** selector (plus automatic `S1D2` / `SEASON_2` disc-label parsing) that matches multi-episode discs against TMDB season runtimes and outputs Plex/Jellyfin-ready `Show Name (Year)/Season 01/Show Name (Year) - S01E01` folders.
-* **Manual "Fix Match" UI Modal (`:8090`):** Click any `(Unmatched)` or quarantined file directly in the Web Control Center, search TMDB by title/year, and apply the rename/move automatically with full `rename_history.log` tracking.
-* **MakeMKV Beta Key Health Check & Auto-Refresh:** Automatic pre-rip expiration check with dashboard alert banner and optional public beta key refresh so non-lifetime users never hit silent rip failures.
-* **Push Notifications & Docker Socket Proxy:** Optional Discord/Telegram/Apprise alerts when discs eject or enter `quarantine/`, alongside `docker-socket-proxy` hardening.
+* **HandBrake Bypass ("Remux / Passthrough") Mode (`Implemented — Tested & Working`):** A toggle in **Setup & Toggles** (`Skip HandBrake`) that uses MakeMKV's post-rip hook to pass untouched `.mkv` rips straight to the Organizer—preserving original video quality and lossless audio (`TrueHD`, `DTS-HD MA`) while still running TMDB/AI naming and `rename_history.log` tracking.
+* **Dedicated TV Episode Mode (Multi-Episode Disc Intelligence — `Planned`):** A 1-click **Movies / TV Series** mode toggle on the Dashboard (synced with **Setup & Toggles**, plus automatic `S1D2` / `SEASON_2` disc-label parsing) that matches multi-episode discs against TMDB season runtimes and outputs Plex/Jellyfin-ready `Show Name (Year)/Season 01/Show Name (Year) - S01E01` folders.
 
 ---
 
