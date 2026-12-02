@@ -111,3 +111,17 @@ After opening **Setup & Toggles** at **`http://<YOUR-SERVER-IP>:8090`**, these s
 * **`v2.3.1` (Bug Fix):** Fixed `write_conf()` settings persistence, native Docker socket CPU cap updates, and MakeMKV minimum rip length `.env` synchronization.
 * **`v2.3.0`:** Refactored organizer and Web UI into clean single-purpose modules with automated unit tests, AI disc-label shorthand/typo cleanup, full Rename History audit log & UI card, MakeMKV minimum rip length control, live AI pull terminal output, first-boot auto-setup, and public `ghcr.io` YAML deployment support.
 * **`v2.2.0`:** Added 1-Click Web UI Updater, hardware-compatible AI model filtering, 0 MB idle RAM Ollama lifecycle, and diagnostic `.TXT` report exports.
+
+---
+
+## Security & Network Access
+* **Keep Ports Local (LAN / VPN Only):** Ports **`8090`** (Web Control Center) and **`8091`** (File Manager) do not enforce external login authentication by default. Keep them accessible only on your local home network or behind a VPN (such as Tailscale or WireGuard)—do **not** port-forward them to the public internet.
+
+---
+
+## Credits & Acknowledgments
+* **MakeMKV Container:** Powered by [`jlesage/makemkv`](https://github.com)
+* **HandBrake Container:** Powered by [`jlesage/handbrake`](https://github.com)
+* **Built-In File Manager:** Powered by [`filebrowser/filebrowser`](https://github.com)
+* **Local AI & Metadata:** Powered by [Ollama](https://ollama.com), [The Movie Database (TMDB)](https://themoviedb.org), and [OMDb](https://omdbapi.com)
+* **Development Note:** Designed, architected, and refined with **AI assistance** for home-lab simplicity and zero-touch reliability.
