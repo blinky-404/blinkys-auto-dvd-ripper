@@ -334,6 +334,7 @@ for DIR in /storage/raw/*; do
     done
     rmdir "$DIR" 2>/dev/null || true
 done
+wget -qO- --post-data="" http://ripper-ui:8090/api/organize >/dev/null 2>&1 &
 """
     with open(hook_path, "w", encoding="utf-8") as f:
         f.write(hook_script)
