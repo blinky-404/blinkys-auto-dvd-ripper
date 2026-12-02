@@ -80,7 +80,7 @@ def write_conf(updates: dict):
     for line in lines:
         s = line.strip()
         if s and not s.startswith("#") and "=" in s:
-            k = s.split("=", 1).strip()
+            k = s.split("=", 1)[0].strip()
             if k in updates:
                 val = str(updates[k])
                 fmt = val if val.lower() in ("true", "false") or val.isdigit() else f'"{val}"'
