@@ -315,7 +315,7 @@ def apply_handbrake_bypass(skip):
     sys_dir = os.environ.get("SYSTEM_DIR", "/data/system")
     hook_dir = os.path.join(sys_dir, "makemkv", "hooks")
     os.makedirs(hook_dir, exist_ok=True)
-    hook_path = os.path.join(hook_dir, "post_conversion.sh")
+    hook_path = os.path.join(hook_dir, "post_disc_rip.sh")
     hook_script = """#!/bin/sh
 CONF="/sysdata/config/organizer.conf"
 LOG="/sysdata/logs/rename_history.log"
@@ -338,6 +338,10 @@ done
     with open(hook_path, "w", encoding="utf-8") as f:
         f.write(hook_script)
     os.chmod(hook_path, 0o755)
+    alt_path = os.path.join(hook_dir, "post_conversion.sh")
+    with open(alt_path, "w", encoding="utf-8") as f:
+        f.write(hook_script)
+    os.chmod(alt_path, 0o755)
 
     raw = docker_sock("GET", "/containers/handbrake/json")
     if "State" in raw and not json.loads(raw).get("State", {}).get("Running", False):
