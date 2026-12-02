@@ -137,7 +137,6 @@ def on_startup():
     _bootstrap_first_run()
     if not scheduler.running:
         scheduler.start()
-apply_handbrake_bypass(read_conf().get("SKIP_HANDBRAKE", "false") == "true")
     sync_scheduler()
 
 
@@ -348,3 +347,5 @@ def _finished_watcher_loop():
 
 
 threading.Thread(target=_finished_watcher_loop, daemon=True).start()
+
+apply_handbrake_bypass(read_conf().get("SKIP_HANDBRAKE", "false") == "true")
