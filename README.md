@@ -91,10 +91,20 @@ After opening **Setup & Toggles** at **`http://<YOUR-SERVER-IP>:8090`**, these s
 
 ---
 
-* **Optical Drives (`/dev/sr*`, `/dev/sg*`):** Detected and mounted automatically for MakeMKV. If your host assigns unusual SCSI nodes or requires manual mapping, see the official [`jlesage/docker-makemkv` Device Guide](https://github.com/jlesage/docker-makemkv)
-docker-makemkv).
-* **GPU Hardware Acceleration (`/dev/dri`):** HandBrake uses `/dev/dri` when available for Intel QSV and AMD/Intel VAAPI encoding (and falls back cleanly to CPU encoding if no GPU is passed through). See the official [`jlesage/docker-handbrake` Hardware Acceleration Guide](https://github.com/jlesage/docker-handbrake)
-docker-handbrake) for host driver details.
+## Hardware Passthrough (Optical Drives & GPU)
+
+**Automatic Optical Drive Detection:** The stack automatically detects and mounts available DVD/Blu-ray drives out of the box—most users will not need to manually edit device paths in `docker-compose.yml`.
+
+If you are troubleshooting a custom host setup or enabling hardware video encoding, verify exposed devices with:
+
+```bash
+ls -la /dev/sr* /dev/sg* /dev/dri 2>/dev/null
+```
+
+* **Optical Drives (`/dev/sr*`, `/dev/sg*`):** Detected and mounted automatically for MakeMKV. If your host assigns unusual SCSI nodes or requires manual mapping, see the official [`jlesage/docker-makemkv` Device Guide](https://github.com/jlesage/docker-makemkv).
+* **GPU Hardware Acceleration (`/dev/dri`):** HandBrake uses `/dev/dri` when available for Intel QSV and AMD/Intel VAAPI encoding (and falls back cleanly to CPU encoding if no GPU is passed through). See the official [`jlesage/docker-handbrake` Hardware Acceleration Guide](https://github.com/jlesage/docker-handbrake) for host driver details.
+
+---
 
 ## Folder Layout
 
