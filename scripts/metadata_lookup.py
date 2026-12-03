@@ -164,7 +164,9 @@ def lookup_tmdb(query, token, duration_mins=0):
             yr = date[:4] if len(date) >= 4 else ""
             if duration_mins > 0 and mid:
                 rt = _tmdb_runtime_mins(mtype, mid, token)
-                if rt > 0 and abs(rt - duration_mins) > 4:
+                exact_title = re.sub(r"[^a-z0-9]", "", title.lower()) == re.sub(r"[^a-z0-9]", "", cleaned.lower())
+                max_diff = 14 if exact_title else 4
+                if rt > 0 and abs(rt - duration_mins) > max_diff:
                     log(f"   -> TMDB candidate rejected by runtime guard: {title} ({yr}) is {rt}m vs disc {duration_mins}m")
                     continue
             return f"{title} ({yr})" if yr else title
