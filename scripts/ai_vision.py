@@ -245,6 +245,8 @@ def normalize_disc_label_with_ai(raw_label, cfg):
             return None
 
         fixed = re.sub(r'[\\/:*?"<>|\'"]', "", ans).strip()
+        if "_" in fixed or (any(c.isdigit() for c in fixed) and not any(c.isdigit() for c in cleaned)):
+            return cleaned
         stopwords = {"a", "an", "and", "the", "of", "in", "on", "to", "for", "or", "at", "by"}
         if fixed and fixed.lower() not in stopwords and len(fixed) >= max(3, int(len(cleaned) * 0.5)) and fixed.lower() != cleaned.lower() and len(fixed) <= 80:
             log(f"   -> AI label typo cleanup: '{cleaned}' -> '{fixed}'")

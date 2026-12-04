@@ -45,7 +45,7 @@ def process_finished():
         if cfg.get("SKIP_HANDBRAKE", "false") != "true":
             audit_audio_streams(fpath, fname)
 
-        if "_AI_HOLD" in stem and current_cpu_pct() >= 70.0:
+        if "_AI_HOLD" in stem and current_cpu_pct() >= 55.0:
             continue
 
         log(f"Processing: {fname}", max_lines)

@@ -67,6 +67,7 @@ def extract_search_query(raw_title):
                 r"(?i)[-_\s]*(?:[A-Z]\d+_)?[tT]\d+$", "", p_right
             ).replace("_", " ").strip()
     q = re.sub(r"(?i)\b(title|disc|disk|track|part)\s*\d+$", "", q).strip()
+    q = re.sub(r"([A-Za-z]{4,})(?:43|169|[0-9]{1,3})", r"\1", q)
     if len(q) <= 3 or q.lower() in {
         "unidentified", "unknown", "untitled", "disc", "dvd", "movie", "video", "main"
     }:
