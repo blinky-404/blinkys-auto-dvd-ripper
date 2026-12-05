@@ -71,7 +71,15 @@ def route_media_file(fpath, fname, title, info, is_short, is_low, tmp_snap, cfg)
         if is_short
         else f"{safe}{ext}"
     )
-    shutil.move(fpath, os.path.join(dest_dir, out_name))
+    final_dest = os.path.join(dest_dir, out_name)
+    if os.path.exists(final_dest):
+        b_name, b_ext = os.path.splitext(out_name)
+        dup_n = 2
+        while os.path.exists(os.path.join(dest_dir, f"{b_name} ({dup_n}){b_ext}")):
+            dup_n += 1
+        out_name = f"{b_name} ({dup_n}){b_ext}"
+        final_dest = os.path.join(dest_dir, out_name)
+    shutil.move(fpath, final_dest)
     hist_entry = log_rename_event("ORGANIZED", fname, f"{base_bucket}/{safe}/{out_name}")
     cleanup_raw_source(stem)
 

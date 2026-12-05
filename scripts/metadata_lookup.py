@@ -155,6 +155,8 @@ def lookup_tmdb(query, token, duration_mins=0):
             return s
 
         cands.sort(key=score, reverse=True)
+        valid_matches = []
+        q_tight = re.sub(r"[^a-z0-9]", "", query.lower())
         for r in cands:
             mtype = r.get("media_type")
             if mtype == "tv" and duration_mins >= 65 and not is_tv:
@@ -163,18 +165,58 @@ def lookup_tmdb(query, token, duration_mins=0):
             title = r.get("title") or r.get("name")
             date = r.get("release_date") or r.get("first_air_date") or ""
             yr = date[:4] if len(date) >= 4 else ""
+            exact_title = re.sub(r"[^a-z0-9]", "", title.lower()) == q_tight
+            rt = 0
             if duration_mins > 0 and mid:
                 rt = _tmdb_runtime_mins(mtype, mid, token)
-                exact_title = re.sub(r"[^a-z0-9]", "", title.lower()) == re.sub(r"[^a-z0-9]", "", query.lower())
                 max_diff = 14 if exact_title else 4
                 if rt > 0 and abs(rt - duration_mins) > max_diff:
                     log(f"   -> TMDB candidate rejected by runtime guard: {title} ({yr}) is {rt}m vs disc {duration_mins}m")
                     continue
-            return f"{title} ({yr})" if yr else title
+            lbl = f"{title} ({yr})" if yr else title
+            rt_diff = abs(rt - duration_mins) if (rt > 0 and duration_mins > 0) else 999
+            valid_matches.append({"label": lbl, "exact": exact_title, "rt": rt, "rt_diff": rt_diff, "score": score(r), "overview": r.get("overview") or ""})
+        if valid_matches:
+            valid_matches.sort(key=lambda m: (m["exact"], -m["rt_diff"], m["score"]), reverse=True)
+            return _ai_pick_tmdb_candidate(query, duration_mins, valid_matches)
     except Exception as e:
         log(f"   -> TMDB lookup error: {e}")
     return None
 
+
+def _ai_pick_tmdb_candidate(query, duration_mins, valid_matches):
+    if len(valid_matches) < 2:
+        return valid_matches[0]["label"]
+    try:
+        hb_busy = any("HandBrakeCLI" in open(f"/proc/{p}/comm").read() for p in os.listdir("/proc") if p.isdigit() and os.path.exists(f"/proc/{p}/comm"))
+        if hb_busy:
+            return valid_matches[0]["label"]
+        cfg = load_conf()
+        ollama_url = cfg.get("OLLAMA_URL", "http://ollama:11434").rstrip("/")
+        model = cfg.get("AI_TEXT_MODEL", "gemma3:4b")
+        options_txt = "\n".join(
+            f"{idx+1}. {m['label']} (runtime: {m['rt']}m) - {m['overview'][:140]}"
+            for idx, m in enumerate(valid_matches[:5])
+        )
+        prompt = (
+            f"Disc label: '{query}' | Disc runtime: {duration_mins:.1f} minutes.\n"
+            f"Which TMDB movie below is the best match? Reply ONLY with the single option number (1-{min(5, len(valid_matches))}).\n"
+            f"{options_txt}"
+        )
+        payload = json.dumps({"model": model, "prompt": prompt, "stream": False, "options": {"temperature": 0.0, "num_predict": 8}}).encode()
+        req = urllib.request.Request(f"{ollama_url}/api/generate", data=payload, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            ans = json.loads(resp.read().decode()).get("response", "").strip()
+        m_num = re.search(r"\b([1-5])\b", ans)
+        if m_num:
+            pick = int(m_num.group(1)) - 1
+            if 0 <= pick < min(5, len(valid_matches)):
+                chosen = valid_matches[pick]["label"]
+                log(f"   -> AI TMDB tie-breaker picked #{pick+1}: {chosen} (from {len(valid_matches)} runtime matches)")
+                return chosen
+    except Exception as e:
+        log(f"   -> AI TMDB tie-breaker skipped ({e}); using top ranked match")
+    return valid_matches[0]["label"]
 
 def lookup_tvmaze(query):
     url = f"{TVMAZE_BASE}{urllib.parse.quote(query)}"
