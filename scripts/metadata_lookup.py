@@ -191,7 +191,8 @@ def _ai_pick_tmdb_candidate(query, duration_mins, valid_matches):
         hb_busy = any("HandBrakeCLI" in open(f"/proc/{p}/comm").read() for p in os.listdir("/proc") if p.isdigit() and os.path.exists(f"/proc/{p}/comm"))
         if hb_busy:
             return valid_matches[0]["label"]
-        cfg = load_conf()
+        from platform_utils import read_conf
+        cfg = read_conf()
         ollama_url = cfg.get("OLLAMA_URL", "http://ollama:11434").rstrip("/")
         model = cfg.get("AI_TEXT_MODEL", "gemma3:4b")
         options_txt = "\n".join(
