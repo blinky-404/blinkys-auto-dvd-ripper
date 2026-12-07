@@ -142,8 +142,11 @@ ls -la /dev/sr* /dev/sg* /dev/dri 2>/dev/null
 ---
 
 ## Credits & Acknowledgments
-* **MakeMKV Container:** Powered by [`jlesage/makemkv`](https://github.com)
-* **HandBrake Container:** Powered by [`jlesage/handbrake`](https://github.com)
-* **Built-In File Manager:** Powered by [`filebrowser/filebrowser`](https://github.com)
-* **Local AI & Metadata:** Powered by [Ollama](https://ollama.com), [The Movie Database (TMDB)](https://themoviedb.org), and [OMDb](https://omdbapi.com)
-* **Development Note:** Designed, architected, and refined with **AI assistance** for home-lab simplicity and zero-touch reliability.
+
+* **MakeMKV Container:** Powered by [`jlesage/makemkv`](https://github.com/jlesage/docker-makemkv)
+* **HandBrake Container:** Powered by [`jlesage/handbrake`](https://github.com/jlesage/docker-handbrake)
+* **Built-In File Manager:** Powered by [`filebrowser/filebrowser`](https://github.com/filebrowser/filebrowser)
+* **Media & Audio Processing:** Powered by [FFmpeg & ffprobe](https://ffmpeg.org)
+* **Local & Cloud AI Vision:** Powered by [Ollama](https://ollama.com) and [Google Gemini](https://google.dev)
+* **Movie & TV Metadata:** Powered by [The Movie Database (TMDB)](https://themoviedb.org), [OMDb](https://omdbapi.com), and [TVmaze](https://tvmaze.com)
+* **AI-Assisted / Vibe-Coded Development:** Built collaboratively through iterative AI-assisted ('vibe-coded') engineering for home-lab simplicity, modular reliability, and zero-touch automation.
