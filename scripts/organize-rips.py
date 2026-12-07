@@ -16,6 +16,7 @@ from media_probe import audit_audio_streams, probe_media, evaluate_quality
 from metadata_lookup import resolve_source_title, extract_search_query
 from voting_engine import resolve_title_consensus
 from file_router import quarantine_silent_and_rescue_raw, route_media_file, promote_raw_remuxes
+from tv_organizer import route_tv_batch
 
 
 def process_finished():
@@ -37,6 +38,8 @@ def process_finished():
         log("Organizer check complete: No new files in to_organize/.", max_lines)
         return
 
+    is_tv_mode = cfg.get("DISC_MODE", "movie").lower() == "tv"
+    tv_batch = []
     for fpath in sorted(files):
         if time.time() - os.path.getmtime(fpath) < 20:
             continue
@@ -58,6 +61,9 @@ def process_finished():
             quarantine_silent_and_rescue_raw(fpath, fname)
             continue
 
+        if is_tv_mode:
+            tv_batch.append({"fpath": fpath, "fname": fname, "info": info})
+            continue
         is_short, is_low, _ = evaluate_quality(info, cfg)
         raw_title = resolve_source_title(fpath, fname)
         query = extract_search_query(raw_title)
@@ -76,3 +82,6 @@ if __name__ == "__main__":
         if not acquired:
             sys.exit(0)
         process_finished()
+
+    if is_tv_mode and tv_batch:
+        route_tv_batch(tv_batch, cfg)

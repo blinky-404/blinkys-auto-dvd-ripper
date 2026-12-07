@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+import os, re, shutil, urllib.parse
+from platform_utils import MEDIA_DIR, CONF_FILE, log, log_rename_event
+from metadata_lookup import extract_search_query, _http_get_json, resolve_source_title
+from voting_engine import resolve_title_consensus
+
+TMDB_BASE = "https:" + chr(47)*2 + "api.themoviedb.org/3"
+
+def _persist_tv_keys(updates):
+    lines = open(CONF_FILE, encoding="utf-8", errors="ignore").readlines() if os.path.exists(CONF_FILE) else []
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    seen, out = set(), []
+    for line in lines:
+        s = line.strip()
+        if s and not s.startswith("#") and "=" in s:
+            k = s.split("=", 1)[0].strip()
+            if k in updates:
+                v = str(updates[k])
+                fmt = v if v.lower() in ("true", "false") or v.isdigit() else f'"{v}"'
+                out.append(f"{k}={fmt}\n")
+                seen.add(k)
+                continue
+        out.append(line)
+    for k, v in updates.items():
+        if k not in seen:
+            v = str(v)
+            fmt = v if v.lower() in ("true", "false") or v.isdigit() else f'"{v}"'
+            out.append(f"{k}={fmt}\n")
+    os.makedirs(os.path.dirname(CONF_FILE), exist_ok=True)
+    open(CONF_FILE, "w", encoding="utf-8").writelines(out)
+
+def _safe_name(s):
+    return re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]', "", str(s or ""))).strip()
+
+def lookup_tmdb_tv_season(show_query, season_num, token):
+    if not token or not show_query:
+        return None
+    hdrs = {"Authorization": f"Bearer {token}", "accept": "application/json"}
+    url = f"{TMDB_BASE}/search/tv?query={urllib.parse.quote(show_query)}&include_adult=false&language=en-US&page=1"
+    res = _http_get_json(url, hdrs, 10).get("results", [])
+    if not res:
+        return None
+    best = res[0]
+    tv_id = best.get("id")
+    name = best.get("name") or show_query
+    yr = (best.get("first_air_date") or "")[:4]
+    show_label = f"{name} ({yr})" if yr else name
+    ep_runtimes, ep_titles = {}, {}
+    if tv_id:
+        s_data = _http_get_json(f"{TMDB_BASE}/tv/{tv_id}/season/{int(season_num)}?language=en-US", hdrs, 10)
+        for ep in s_data.get("episodes", []):
+            enum = int(ep.get("episode_number") or 0)
+            if enum > 0:
+                if ep.get("runtime"):
+                    ep_runtimes[enum] = float(ep["runtime"])
+                if ep.get("name"):
+                    ep_titles[enum] = _safe_name(ep["name"])
+    avg_rt = (sum(ep_runtimes.values()) / len(ep_runtimes)) if ep_runtimes else 0.0
+    return {"show_label": _safe_name(show_label), "tv_id": tv_id, "season": int(season_num), "ep_runtimes": ep_runtimes, "ep_titles": ep_titles, "avg_runtime": avg_rt}
+
+def parse_disc_sort_key(fpath):
+    fname = os.path.basename(fpath)
+    stem, _ = os.path.splitext(fname)
+    m_disc = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", stem, re.I)
+    disc_num = int(m_disc.group(1)) if m_disc else 1
+    m_trk = re.search(r"([A-Z])(\d+)_t(\d+)", stem)
+    if m_trk:
+        return (disc_num, ord(m_trk.group(1)) - ord("A"), int(m_trk.group(3)), fname.lower())
+    m_t2 = re.search(r"_t(\d+)", stem)
+    return (disc_num, 0, int(m_t2.group(1)) if m_t2 else 0, fname.lower())
+
+def parse_explicit_sxxexx(stem):
+    m = re.search(r"S(\d{1,2})[._\s-]*E(\d{1,3})", stem, re.I)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m2 = re.search(r"\b(\d{1,2})x(\d{1,3})\b", stem, re.I)
+    return (int(m2.group(1)), int(m2.group(2))) if m2 else (None, None)
+
+def _move_no_overwrite(src_path, dest_dir, out_name):
+    os.makedirs(dest_dir, exist_ok=True)
+    target = os.path.join(dest_dir, out_name)
+    if os.path.exists(target):
+        b, e = os.path.splitext(out_name)
+        n = 2
+        while os.path.exists(os.path.join(dest_dir, f"{b} ({n}){e}")):
+            n += 1
+        out_name = f"{b} ({n}){e}"
+        target = os.path.join(dest_dir, out_name)
+    shutil.move(src_path, target)
+    return out_name
+
+def route_tv_batch(items, cfg):
+    max_lines = int(cfg.get("LOG_MAX_LINES", 500))
+    auto_mode = cfg.get("TV_AUTO_MODE", "false").lower() == "true"
+    show_input = cfg.get("TV_SHOW_NAME", "").strip()
+    season_num = max(1, int(cfg.get("TV_SEASON", 1) or 1))
+    next_ep = max(1, int(cfg.get("TV_NEXT_EPISODE", 1) or 1))
+    token = cfg.get("TMDB_TOKEN", "").strip() or cfg.get("TMDB_API_KEY", "").strip()
+    guided = (not auto_mode) and bool(show_input)
+    season_meta = lookup_tmdb_tv_season(show_input, season_num, token) if guided else None
+    show_label = season_meta["show_label"] if season_meta else (_safe_name(show_input) if guided else "")
+
+    for it in sorted(items, key=lambda x: parse_disc_sort_key(x["fpath"])):
+        fpath, fname, info = it["fpath"], it["fname"], it["info"]
+        stem, ext = os.path.splitext(fname)
+        dur = float(info.get("duration_mins") or 0.0)
+        if guided:
+            avg_rt = season_meta["avg_runtime"] if season_meta else 0.0
+            if avg_rt > 0 and dur > avg_rt * 1.65:
+                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
+                saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
+                log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track")
+                log(f"   -> TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
+                continue
+            if (avg_rt > 0 and dur < avg_rt * 0.55) or (avg_rt == 0 and dur < 12.0):
+                s_dir = os.path.join(MEDIA_DIR, "short_videos", show_label)
+                saved = _move_no_overwrite(fpath, s_dir, f"{show_label} - S{season_num:02d} - Extra ({dur:.1f}m){ext}")
+                log_rename_event("TV_EXTRA", fname, f"short_videos/{show_label}/{saved}", "Short TV bonus clip")
+                log(f"   -> TV Bonus Extra ({dur:.1f}m): {saved}", max_lines)
+                continue
+            exp_s, exp_e = parse_explicit_sxxexx(stem)
+            ep_num = exp_e if (exp_s == season_num and exp_e) else next_ep
+            ep_title = season_meta["ep_titles"].get(ep_num, "") if season_meta else ""
+            ep_suffix = f" - {ep_title}" if ep_title else ""
+            season_dir = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {season_num:02d}")
+            target_name = f"{show_label} - S{season_num:02d}E{ep_num:02d}{ep_suffix}{ext}"
+            if os.path.exists(os.path.join(season_dir, target_name)):
+                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
+                saved = _move_no_overwrite(fpath, q_dir, target_name)
+                log_rename_event("TV_COLLISION", fname, f"quarantine/tv_review/{show_label}/{saved}", "Prevented episode overwrite")
+                log(f"   -> TV Collision Guard: {target_name} moved to quarantine/tv_review/", max_lines)
+                continue
+            saved = _move_no_overwrite(fpath, season_dir, target_name)
+            log_rename_event("TV_ORGANIZED", fname, f"finished/{show_label}/Season {season_num:02d}/{saved}", f"Guided S{season_num:02d}E{ep_num:02d}")
+            log(f"   -> TV Organized: finished/{show_label}/Season {season_num:02d}/{saved}", max_lines)
+            next_ep = ep_num + 1
+            _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
+        else:
+            raw_title = resolve_source_title(fpath, fname)
+            query = extract_search_query(raw_title)
+            tv_cfg = dict(cfg)
+            tv_cfg["PRIMARY_DB"] = "tvmaze" if cfg.get("PRIMARY_DB") == "musicbrainz" else cfg.get("PRIMARY_DB", "tmdb")
+            title, _, held, tmp_snap = resolve_title_consensus(fpath, fname, info, query, tv_cfg)
+            if held or not title:
+                continue
+            safe_show = _safe_name(title)
+            exp_s, exp_e = parse_explicit_sxxexx(stem)
+            if exp_s and exp_e:
+                s_dir = os.path.join(MEDIA_DIR, "finished", safe_show, f"Season {exp_s:02d}")
+                out_n = f"{safe_show} - S{exp_s:02d}E{exp_e:02d}{ext}"
+            else:
+                s_dir = os.path.join(MEDIA_DIR, "finished", safe_show, "Season 01")
+                out_n = f"{safe_show} - S01E{next_ep:02d}{ext}"
+                next_ep += 1
+                _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
+            saved = _move_no_overwrite(fpath, s_dir, out_n)
+            if tmp_snap and os.path.exists(tmp_snap):
+                shutil.move(tmp_snap, os.path.join(s_dir, f"{safe_show}_AI_preview.jpg"))
+            log_rename_event("TV_AUTO_ORGANIZED", fname, f"finished/{safe_show}/{os.path.basename(s_dir)}/{saved}", "Auto TV Mode")
+            log(f"   -> Auto TV Organized: finished/{safe_show}/{os.path.basename(s_dir)}/{saved}", max_lines)

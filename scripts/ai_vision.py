@@ -28,7 +28,7 @@ def pick_secondary_ollama_model(primary_model, cfg):
     return chosen if base in os.listdir(mdir) else None
 
 
-def build_vision_prompt(video_path):
+def build_vision_prompt(video_path, custom_p=""):
     base_name = os.path.basename(video_path)
     raw_stem, _ = os.path.splitext(base_name)
     if " - " in raw_stem:
@@ -48,7 +48,7 @@ def build_vision_prompt(video_path):
     }
     if len(hint) <= 2 or hint.lower() in junk:
         hint = ""
-    prompt = (
+    prompt = custom_p.strip() if custom_p.strip() else (
         "Identify the exact movie, TV show, or concert title shown "
         "in these video frames (check any title cards, credits, "
         "actors, or logos). Reply ONLY with the clean title (and "
@@ -74,7 +74,7 @@ def identify_with_ai(video_path, duration_secs, out_dir, cfg, model_name=None):
         [0.88, 0.91, 0.93, 0.95, 0.97, 0.99],
         [0.015, 0.04, 0.15, 0.30, 0.70, 0.94],
     ]
-    prompt = build_vision_prompt(video_path)
+    prompt = build_vision_prompt(video_path, cfg.get("AI_PROMPT_VISION", ""))
     obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
     model = model_name or cfg.get("LOCAL_AI_MODEL", "gemma3:4b")
     env = dict(
@@ -193,7 +193,8 @@ def normalize_disc_label_with_ai(raw_label, cfg):
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if len(cleaned) <= 2:
         return None
-    prompt = (
+    clp = cfg.get("AI_PROMPT_LABEL_CLEANUP", "").strip()
+    prompt = f"{clp} Disc label: '{cleaned}'" if clp else (
         "Clean up this DVD or Blu-ray disc label into a properly spaced, correctly spelled "
         "movie or TV title. If a standalone 'N' connects two words, expand it to 'and'. "
         "Separate glued words and fix spelling typos, but NEVER replace the title with a "

@@ -122,5 +122,29 @@ class TestModularRipper(unittest.TestCase):
         self.assertFalse(os.path.exists(disc_dir))
 
 
+
+    def test_10_tv_guided_mode_sorting_and_collision(self):
+        import tempfile, shutil
+        from tv_organizer import route_tv_batch
+        import platform_utils, tv_organizer
+        tmp = tempfile.mkdtemp(prefix="tv_test_")
+        try:
+            old_m, old_c = platform_utils.MEDIA_DIR, platform_utils.CONF_FILE
+            platform_utils.MEDIA_DIR = tv_organizer.MEDIA_DIR = tmp
+            platform_utils.CONF_FILE = tv_organizer.CONF_FILE = os.path.join(tmp, "organizer.conf")
+            os.makedirs(os.path.join(tmp, "to_organize"), exist_ok=True)
+            f2 = os.path.join(tmp, "to_organize", "SHOW_DISC2 - B1_t00.mp4")
+            f1 = os.path.join(tmp, "to_organize", "SHOW_DISC1 - A1_t00.mp4")
+            open(f1, "wb").write(b"0"*1024); open(f2, "wb").write(b"0"*1024)
+            items = [{"fpath": f2, "fname": os.path.basename(f2), "info": {"duration_mins": 22.0}}, {"fpath": f1, "fname": os.path.basename(f1), "info": {"duration_mins": 22.0}}]
+            route_tv_batch(items, {"TV_AUTO_MODE": "false", "TV_SHOW_NAME": "Test Show", "TV_SEASON": "1", "TV_NEXT_EPISODE": "1", "TMDB_TOKEN": ""})
+            sdir = os.path.join(tmp, "finished", "Test Show", "Season 01")
+            self.assertTrue(os.path.exists(os.path.join(sdir, "Test Show - S01E01.mp4")))
+            self.assertTrue(os.path.exists(os.path.join(sdir, "Test Show - S01E02.mp4")))
+        finally:
+            platform_utils.MEDIA_DIR = tv_organizer.MEDIA_DIR = old_m
+            platform_utils.CONF_FILE = tv_organizer.CONF_FILE = old_c
+            shutil.rmtree(tmp, ignore_errors=True)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

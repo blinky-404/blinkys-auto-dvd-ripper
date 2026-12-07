@@ -60,6 +60,14 @@ UI_DEFAULTS = {
     "MAX_CPU_PERCENT": "100",
     "DRIVE_MODE": "sequential",
     "MAX_CONCURRENT_DRIVES": "2",
+    "DISC_MODE": "movie",
+    "TV_AUTO_MODE": "false",
+    "TV_SHOW_NAME": "",
+    "TV_SEASON": "1",
+    "TV_NEXT_EPISODE": "1",
+    "TV_MIN_RIP_MINS": "15",
+    "AI_PROMPT_VISION": "",
+    "AI_PROMPT_LABEL_CLEANUP": "",
 }
 
 def read_conf():
@@ -237,6 +245,27 @@ def get_config():
             cfg[secret_k] = "********"
     return cfg
 
+
+
+@app.post("/api/mode")
+async def switch_disc_mode(request: Request):
+    data = await request.json()
+    mode = "tv" if str(data.get("mode", "movie")).lower() == "tv" else "movie"
+    cfg = read_conf()
+    write_conf({"DISC_MODE": mode})
+    rip_mins = cfg.get("TV_MIN_RIP_MINS", "15") if mode == "tv" else cfg.get("MIN_RIP_MINS", "40")
+    apply_makemkv_min_rip(rip_mins)
+    return {"ok": True, "mode": mode, "applied_rip_mins": rip_mins}
+
+@app.post("/api/config/reset")
+async def reset_config_defaults():
+    cur = read_conf()
+    preserved = {k: cur[k] for k in ("TMDB_TOKEN", "TMDB_API_KEY", "AI_API_KEY", "GEMINI_API_KEY") if cur.get(k)}
+    reset_vals = dict(UI_DEFAULTS)
+    reset_vals.update(preserved)
+    write_conf(reset_vals)
+    apply_makemkv_min_rip(reset_vals.get("MIN_RIP_MINS", "40"))
+    return {"ok": True}
 
 @app.post("/api/config")
 async def save_config(request: Request):
