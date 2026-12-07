@@ -23,6 +23,18 @@ def docker_sock(method, path, timeout=5, body=None):
     return res.stdout or ""
 
 
+def _resolve_container(name):
+    raw = docker_sock("GET", "/containers/json?all=1")
+    try:
+        for item in json.loads(raw):
+            for n in item.get("Names", []):
+                clean = n.lstrip("/")
+                if clean == name or clean.endswith("_" + name):
+                    return clean
+    except Exception:
+        pass
+    return name
+
 def get_container_states():
     hb_log = docker_sock("GET", "/containers/handbrake/logs?stdout=1&stderr=1&tail=30")
     end_pos = max(
@@ -37,7 +49,7 @@ def get_container_states():
     containers = {}
     manifests = os.path.join(SYSTEM_DIR, "ollama", "models", "manifests")
     for c in ("makemkv", "handbrake", "ripper-filebrowser", "ripper-ai-vision"):
-        raw = docker_sock("GET", f"/containers/{c}/json")
+        raw = docker_sock("GET", f"/containers/{_resolve_container(c)}/json")
         fallback = "ready (0 MB idle)" if os.path.exists(manifests) else "not_installed"
         containers[c] = (
             json.loads(raw).get("State", {}).get("Status", fallback)
@@ -49,7 +61,7 @@ def get_container_states():
 def restart_container_worker(name, action_state):
     ts = lambda: datetime.now().strftime("%H:%M:%S")
     action_state.update({"task": name, "status": "running", "detail": "Restarting container...", "updated": ts()})
-    res = docker_sock("POST", f"/containers/{name}/restart", timeout=20)
+    res = docker_sock("POST", f"/containers/{_resolve_container(name)}/restart", timeout=20)
     if "error" in res.lower():
         action_state.update({"task": name, "status": "error", "detail": res[:80], "updated": ts()})
     else:
@@ -181,7 +193,7 @@ def collect_logs():
             return ""
 
     def _docker_tail(cname, n=100):
-        raw = docker_sock("GET", f"/containers/{cname}/logs?stdout=1&stderr=1&tail=3000", timeout=3)
+        raw = docker_sock("GET", f"/containers/{_resolve_container(cname)}/logs?stdout=1&stderr=1&tail=3000", timeout=3)
         return _filter(raw.splitlines(), n) if raw and "No such container" not in raw else ""
 
     logs_dir = os.path.join(SYSTEM_DIR, "logs")
@@ -284,7 +296,7 @@ def apply_makemkv_min_rip(min_rip_mins):
     with open(env_path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 
-    raw = docker_sock("GET", "/containers/makemkv/json")
+    raw = docker_sock("GET", f"/containers/{_resolve_container('makemkv')}/json")
     if "Config" not in raw:
         return
     cur_env = json.loads(raw).get("Config", {}).get("Env", [])
