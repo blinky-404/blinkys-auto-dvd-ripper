@@ -31,7 +31,12 @@ Insert a disc and walk away: **MakeMKV** rips the main feature and ejects the di
 * **DTS / PCM Auto-Rescue (`quarantine/audio_problems/`):** Converts incompatible DTS or legacy PCM tracks to clean AAC audio and optionally preserves an untouched `.mkv` audio backup.
 * **Quality & Short-Clip Routing:** Filters low-resolution/low-bitrate files into `quarantine/low_quality/` and routes featurettes/extras cleanly into `short_videos/`.
 
-### 4. Web Control Center (`:8090`) & Built-In File Manager (`:8091`)
+### 4. Dedicated TV Series Mode (Guided Box-Set & 100% Automatic)
+- **1-Click Dashboard Mode Slider (`Movies` <-> `TV Series`):** Automatically adjusts MakeMKV's minimum rip length to **15 minutes** in TV Mode and restores your saved Movie cutoff when switched back.
+- **Guided Box-Set Session OR 100% Automatic Mode:** Enter **Show Name**, **Season #**, and **Next Episode #** (auto-incrementing across multi-disc box sets) or let the organizer auto-detect `S01E01` / disc labels, routing episodes cleanly into `Show Name (Year)/Season 01/Show Name (Year) - S01E01.mp4`.
+- **Box-Set Failsafes:** Built-in disc-order reminder banner, `(disc, drive, track)` batch sorting for dual drives, TMDB episode runtime filtering (isolating "Play All" tracks to `quarantine/tv_review/` and bonus clips to `short_videos/`), and strict no-overwrite protection.
+
+### 5. Web Control Center (`:8090`) & Built-In File Manager (`:8091`)
 * **Live Dashboard:** Monitor active rip/encode/organizer status, folder counts, CPU/RAM usage, and recent activity in real time.
 * **Setup & Feature Toggles:** Configure TMDB/OMDb keys, AI Vision models (with automatic hardware compatibility detection and live terminal install progress), MakeMKV minimum rip length, CPU caps, GPU acceleration, and daily schedules—no config file editing required.
 * **Full Audit Trail & Diagnostics:** View live logs for MakeMKV, Audio Rescue, HandBrake, Organizer, and a complete **Rename History Log** (`rename_history.log` + per-movie `_info.txt` receipts), or export a single `.TXT` diagnostic report.
@@ -132,6 +137,8 @@ Focused upgrades designed to keep the stack beginner-friendly while expanding lo
 ---
 
 ## Version History
+
+- **v2.4.0:** Added Dashboard `Movies` <-> `TV Series` mode slider with dual rip-length profiles, Guided & 100% Automatic TV box-set episode routing (`Show (Year)/Season 01/Show - S01E01`), dual-drive disc sorting, "Play All" & collision quarantine, exact-title TMDB ranking with local AI tie-breaking, no-overwrite protection for multi-feature discs, and collapsible **Advanced Settings & Custom AI Prompts** with a key-safe **Return to Defaults** button.
 * **`v2.3.1` (Bug Fix):** Fixed `write_conf()` settings persistence, native Docker socket CPU cap updates, and MakeMKV minimum rip length `.env` synchronization.
 * **`v2.3.0`:** Refactored organizer and Web UI into clean single-purpose modules with automated unit tests, AI disc-label shorthand/typo cleanup, full Rename History audit log & UI card, MakeMKV minimum rip length control, live AI pull terminal output, first-boot auto-setup, and public `ghcr.io` YAML deployment support.
 * **`v2.2.0`:** Added 1-Click Web UI Updater, hardware-compatible AI model filtering, 0 MB idle RAM Ollama lifecycle, and diagnostic `.TXT` report exports.
