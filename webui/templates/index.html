@@ -44,8 +44,12 @@
       <label style="font-size:12px;color:#94a3b8;">Show Name<input type="text" id="cfg-TV_SHOW_NAME" placeholder="e.g. The Office" style="width:100%;margin-top:4px;"></label>
       <label style="font-size:12px;color:#94a3b8;">Season #<input type="number" id="cfg-TV_SEASON" min="1" max="99" value="1" style="width:100%;margin-top:4px;"></label>
       <label style="font-size:12px;color:#94a3b8;">Next Episode #<input type="number" id="cfg-TV_NEXT_EPISODE" min="1" max="999" value="1" style="width:100%;margin-top:4px;"></label>
-      <button type="button" onclick="saveSetup()" style="background:#059669;padding:8px 14px;font-weight:700;">Save TV Session</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" onclick="saveSetup()" style="background:#059669;padding:8px 14px;font-weight:700;">Save TV Session</button>
+        <button type="button" onclick="nextTvSeason()" style="background:#1d4ed8;padding:8px 12px;font-weight:700;">Next Season (Ep 1)</button>
+      </div>
     </div>
+    <div id="tv-live-prompt" style="margin-top:10px;background:#020617;border:1px solid #334155;border-radius:8px;padding:9px 12px;font-size:12px;color:#38bdf8;font-weight:600;">Checking TV box-set queue status...</div>
   </div>
       <div id="warn-nodrive" class="warn hidden"><strong>No Optical Drive Detected:</strong> No <code>/dev/sr*</code> drive found. Connect an optical drive and click <strong>Restart MakeMKV</strong>.</div>
       <div id="warn-usb" class="warn hidden"><strong>USB Power Warning:</strong> Kernel logs show a USB reset/brownout. Use a rear motherboard USB 3.0 port or powered hub.</div>
@@ -268,7 +272,8 @@
       document.getElementById('hb-bar').style.width = r.hb_progress + '%';
       document.querySelectorAll('#cfg-GPU_ACCEL option').forEach(o => { const ok = r.hardware.available_gpus.includes(o.value); o.disabled = !ok; if (!ok && !o.text.includes('(Not Detected)')) o.text += ' (Not Detected)'; });
       const hostRam = Number(r.hardware.ram_gb || 0), hostCpu = Number(r.hardware.cpu_cores || 0);
-      const hwBadge = document.getElementById('ai-hw-badge');
+      if(r.tv_status){const lp=document.getElementById('tv-live-prompt'),epIn=document.getElementById('cfg-TV_NEXT_EPISODE');if(epIn&&document.activeElement!==epIn&&r.tv_status.next_ep)epIn.value=String(r.tv_status.next_ep);if(lp){const sh=r.tv_status.show||'Current Show',se=String(r.tv_status.season).padStart(2,'0'),ep=String(r.tv_status.next_ep).padStart(2,'0');if(r.tv_status.busy){lp.style.borderColor='#f59e0b';lp.style.color='#fde68a';lp.textContent=`Ripping / Encoding active (${r.tv_status.staged} file(s) staged in queue) — keep feeding discs in order. Will auto-sort starting at S${se}E${ep} once active discs finish.`;}else if(r.tv_status.auto){lp.style.borderColor='#10b981';lp.style.color='#6ee7b7';lp.textContent='Ready for Next Disc! (100% Automatic TV Mode active — insert any TV disc)';}else{lp.style.borderColor='#10b981';lp.style.color='#6ee7b7';lp.textContent=`Ready for Next Disc! Next up: ${sh} — Season ${r.tv_status.season}, Episode ${r.tv_status.next_ep} (S${se}E${ep})`;}}}
+  const hwBadge = document.getElementById('ai-hw-badge');
       if (hwBadge && hostRam > 0) hwBadge.innerText = `Host Hardware: ${hostRam} GB RAM • ${hostCpu} CPU Threads (incompatible models grayed out)`;
       document.querySelectorAll('#cfg-LOCAL_AI_MODEL option, #cfg-SECONDARY_AI_MODEL option').forEach(o => {
         const reqRam = Number(o.dataset.minRam || 0), reqCpu = Number(o.dataset.minCpu || 0);
@@ -362,6 +367,7 @@ function toggleAdvPanel() {
   const hidden = p.classList.toggle('hidden');
   if (b) b.textContent = hidden ? 'Show Advanced' : 'Hide Advanced';
 }
+async function nextTvSeason(){const s=document.getElementById('cfg-TV_SEASON'),e=document.getElementById('cfg-TV_NEXT_EPISODE');if(s&&e){s.value=String((parseInt(s.value||'1',10)||1)+1);e.value='1';await saveSetup();}}
 async function resetDefaults() {
   if (!confirm('Return all settings and AI prompts to defaults? Your TMDB and External AI keys will be kept.')) return;
   const r = await (await fetch('/api/config/reset', {method:'POST'})).json();

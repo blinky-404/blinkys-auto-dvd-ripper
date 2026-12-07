@@ -177,6 +177,15 @@ def api_status():
         "sys": sys_metrics(),
         "ai_models": installed_ai_models(),
         "containers": containers,
+        "tv_status": {
+            "mode": read_conf().get("DISC_MODE", "movie"),
+            "auto": read_conf().get("TV_AUTO_MODE", "false").lower() == "true",
+            "show": read_conf().get("TV_SHOW_NAME", ""),
+            "season": max(1, int(read_conf().get("TV_SEASON", "1") or 1)),
+            "next_ep": max(1, int(read_conf().get("TV_NEXT_EPISODE", "1") or 1)),
+            "busy": counts["raw"] > 0 or any(os.path.exists(f"/proc/{x}/comm") and open(f"/proc/{x}/comm").read().strip() in ("makemkvcon", "HandBrakeCLI") for x in os.listdir("/proc") if x.isdigit()),
+            "staged": counts["to_organize"],
+        },
     }
 
 
