@@ -90,6 +90,36 @@ def _move_no_overwrite(src_path, dest_dir, out_name):
     shutil.move(src_path, target)
     return out_name
 
+def _pipeline_still_active():
+    raw_dir = os.path.join(MEDIA_DIR, "raw")
+    if os.path.isdir(raw_dir) and any(f.lower().endswith(".mkv") for f in os.listdir(raw_dir)):
+        return True
+    for pid in os.listdir("/proc"):
+        if pid.isdigit() and os.path.exists(f"/proc/{pid}/comm"):
+            try:
+                with open(f"/proc/{pid}/comm") as cf:
+                    c = cf.read().strip()
+                if c in ("makemkvcon", "HandBrakeCLI"):
+                    return True
+            except Exception:
+                pass
+    return False
+
+def _check_disc_mismatch(raw_title, show_input, season_num, next_ep):
+    clean = re.sub(r"[_.-]+", " ", raw_title).strip()
+    m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean, re.I)
+    if m_s and int(m_s.group(1)) != int(season_num):
+        return f"Disc label indicates Season {int(m_s.group(1))}, expected Season {season_num}"
+    m_d = re.search(r"(?:DISC|DISK|D)\s*(\d{1,2})\b", clean, re.I)
+    if m_d and int(m_d.group(1)) > 1 and int(next_ep) == 1:
+        return f"Disc {int(m_d.group(1))} detected while Next Episode is 1 (insert Disc 1 first)"
+    strip_generic = re.sub(r"\b(SEASON|DISC|DISK|DVD|VIDEO|VOLUME|VOL|PART|PT|NTSC|PAL|16X9|4X3|S\d+|D\d+|\d+)\b", " ", clean, flags=re.I)
+    disc_words = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", strip_generic)}
+    show_words = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", show_input)}
+    if disc_words and show_words and not (disc_words & show_words):
+        return f"Disc label '{raw_title}' does not match Show '{show_input}'"
+    return None
+
 def route_tv_batch(items, cfg):
     max_lines = int(cfg.get("LOG_MAX_LINES", 500))
     auto_mode = cfg.get("TV_AUTO_MODE", "false").lower() == "true"
@@ -98,6 +128,9 @@ def route_tv_batch(items, cfg):
     next_ep = max(1, int(cfg.get("TV_NEXT_EPISODE", 1) or 1))
     token = cfg.get("TMDB_TOKEN", "").strip() or cfg.get("TMDB_API_KEY", "").strip()
     guided = (not auto_mode) and bool(show_input)
+    if guided and cfg.get("_SKIP_PIPELINE_HOLD") != "true" and _pipeline_still_active():
+        log("   -> TV Mode Hold: Waiting for active rip/encode to finish so multi-drive discs sort in order", max_lines)
+        return
     season_meta = lookup_tmdb_tv_season(show_input, season_num, token) if guided else None
     show_label = season_meta["show_label"] if season_meta else (_safe_name(show_input) if guided else "")
 
@@ -106,6 +139,14 @@ def route_tv_batch(items, cfg):
         stem, ext = os.path.splitext(fname)
         dur = float(info.get("duration_mins") or 0.0)
         if guided:
+            raw_lbl = resolve_source_title(fpath, fname)
+            mismatch = _check_disc_mismatch(raw_lbl, show_input, season_num, next_ep)
+            if mismatch:
+                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
+                saved = _move_no_overwrite(fpath, q_dir, fname)
+                log_rename_event("TV_MISMATCH", fname, f"quarantine/tv_review/{show_label}/{saved}", mismatch)
+                log(f"   -> TV Mismatch Guard: {mismatch} -> quarantine/tv_review/{show_label}/{saved}", max_lines)
+                continue
             avg_rt = season_meta["avg_runtime"] if season_meta else 0.0
             if avg_rt > 0 and dur > avg_rt * 1.65:
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)

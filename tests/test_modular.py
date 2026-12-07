@@ -137,7 +137,7 @@ class TestModularRipper(unittest.TestCase):
             f1 = os.path.join(tmp, "to_organize", "SHOW_DISC1 - A1_t00.mp4")
             open(f1, "wb").write(b"0"*1024); open(f2, "wb").write(b"0"*1024)
             items = [{"fpath": f2, "fname": os.path.basename(f2), "info": {"duration_mins": 22.0}}, {"fpath": f1, "fname": os.path.basename(f1), "info": {"duration_mins": 22.0}}]
-            route_tv_batch(items, {"TV_AUTO_MODE": "false", "TV_SHOW_NAME": "Test Show", "TV_SEASON": "1", "TV_NEXT_EPISODE": "1", "TMDB_TOKEN": ""})
+            route_tv_batch(items, {"TV_AUTO_MODE": "false", "TV_SHOW_NAME": "Test Show", "TV_SEASON": "1", "TV_NEXT_EPISODE": "1", "TMDB_TOKEN": "", "_SKIP_PIPELINE_HOLD": "true"})
             sdir = os.path.join(tmp, "finished", "Test Show", "Season 01")
             self.assertTrue(os.path.exists(os.path.join(sdir, "Test Show - S01E01.mp4")))
             self.assertTrue(os.path.exists(os.path.join(sdir, "Test Show - S01E02.mp4")))
