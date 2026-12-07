@@ -127,15 +127,6 @@ ls -la /dev/sr* /dev/sg* /dev/dri 2>/dev/null
 
 ---
 
-## Development Roadmap (`v2.4.0+`)
-
-Focused upgrades designed to keep the stack beginner-friendly while expanding lossless and TV-box-set workflows:
-
-* **HandBrake Bypass ("Remux / Passthrough") Mode (`Implemented — Tested & Working`):** A toggle in **Setup & Toggles** (`Skip HandBrake`) that uses MakeMKV's post-rip hook to pass untouched `.mkv` rips straight to the Organizer—preserving original video quality and lossless audio (`TrueHD`, `DTS-HD MA`) while still running TMDB/AI naming and `rename_history.log` tracking.
-* **Dedicated TV Episode Mode (Multi-Episode Disc Intelligence — `Planned`):** A 1-click **Movies / TV Series** mode toggle on the Dashboard (synced with **Setup & Toggles**, plus automatic `S1D2` / `SEASON_2` disc-label parsing) that matches multi-episode discs against TMDB season runtimes and outputs Plex/Jellyfin-ready `Show Name (Year)/Season 01/Show Name (Year) - S01E01` folders.
-
----
-
 ## Version History
 
 - **v2.4.0:** Added Dashboard `Movies` <-> `TV Series` mode slider with dual rip-length profiles, Guided & 100% Automatic TV box-set episode routing (`Show (Year)/Season 01/Show - S01E01`), dual-drive disc sorting, "Play All" & collision quarantine, exact-title TMDB ranking with local AI tie-breaking, no-overwrite protection for multi-feature discs, and collapsible **Advanced Settings & Custom AI Prompts** with a key-safe **Return to Defaults** button.
