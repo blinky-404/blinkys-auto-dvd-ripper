@@ -89,7 +89,7 @@ services:
       - TZ=${TZ:-America/Los_Angeles}
       # Wait 30s of file inactivity so HandBrake never grabs an active MakeMKV rip
       - AUTOMATED_CONVERSION_SOURCE_STABLE_TIME=30
-      - AUTOMATED_CONVERSION_PRESET=General/HQ 1080p30 Surround
+      - AUTOMATED_CONVERSION_PRESET=General/HQ 720p30 Surround
       - AUTOMATED_CONVERSION_FORMAT=mp4
       # Keep raw MKVs until organize-rips.py verifies & moves the encoded MP4
       - AUTOMATED_CONVERSION_KEEP_SOURCE=1
