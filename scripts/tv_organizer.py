@@ -139,14 +139,42 @@ def _check_disc_mismatch(raw_title, show_input, season_num, next_ep):
     m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean, re.I)
     if m_s and int(m_s.group(1)) != int(season_num):
         return f"Disc label indicates Season {int(m_s.group(1))}, expected Season {season_num}"
-    m_d = re.search(r"(?:DISC|DISK|D)\s*(\d{1,2})\b", clean, re.I)
-    if m_d and int(m_d.group(1)) > 1 and int(next_ep) == 1:
-        return f"Disc {int(m_d.group(1))} detected while Next Episode is 1 (insert Disc 1 first)"
     strip_generic = re.sub(r"\b(SEASON|DISC|DISK|DVD|VIDEO|VOLUME|VOL|PART|PT|NTSC|PAL|16X9|4X3|S\d+|D\d+|\d+)\b", " ", clean, flags=re.I)
     disc_words = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", strip_generic)}
     show_words = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", show_input)}
     if disc_words and show_words and not (disc_words & show_words):
         return f"Disc label '{raw_title}' does not match Show '{show_input}'"
+    return None
+
+def _scan_existing_episodes(season_dir):
+    taken = set()
+    if os.path.isdir(season_dir):
+        for fn in os.listdir(season_dir):
+            m = re.search(r"S\d{1,2}E(\d{1,3})", fn, re.I)
+            if m:
+                taken.add(int(m.group(1)))
+    return taken
+
+def _match_episode_via_ai(fpath, dur_mins, ep_titles, cfg):
+    if not ep_titles or cfg.get("AI_PROVIDER", "none") == "none" or cfg.get("IDENT_MODE", "db_ai") == "db_only":
+        return None
+    try:
+        from ai_vision import identify_with_ai
+        listing = "\n".join(f"{k}: {v}" for k, v in sorted(ep_titles.items()))
+        ai_cfg = dict(cfg)
+        ai_cfg["AI_PROMPT_VISION"] = (
+            "Read any episode title text shown on screen in these opening frames. "
+            "Match it to one of the episodes below and reply ONLY with the episode number (digits only) or UNKNOWN:\n"
+            + listing
+        )
+        ans = str(identify_with_ai(fpath, min(240.0, max(60.0, dur_mins * 60.0)), "/tmp", ai_cfg) or "").strip()
+        m = re.search(r"\b(\d{1,3})\b", ans)
+        if m:
+            num = int(m.group(1))
+            if num in ep_titles:
+                return num
+    except Exception:
+        pass
     return None
 
 def route_tv_batch(items, cfg):
@@ -191,11 +219,23 @@ def route_tv_batch(items, cfg):
                 log_rename_event("TV_EXTRA", fname, f"short_videos/{show_label}/{saved}", "Short TV bonus clip")
                 log(f"   -> TV Bonus Extra ({dur:.1f}m): {saved}", max_lines)
                 continue
+            season_dir = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {season_num:02d}")
+            taken_eps = _scan_existing_episodes(season_dir)
             exp_s, exp_e = parse_explicit_sxxexx(stem)
-            ep_num = exp_e if (exp_s == season_num and exp_e) else next_ep
+            ai_ep = _match_episode_via_ai(fpath, dur, season_meta["ep_titles"] if season_meta else {}, cfg)
+            if exp_s == season_num and exp_e and exp_e not in taken_eps:
+                ep_num = exp_e
+            elif ai_ep and ai_ep not in taken_eps:
+                ep_num = ai_ep
+            else:
+                m_d = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", raw_lbl, re.I)
+                disc_n = int(m_d.group(1)) if m_d else 1
+                base_ep = ((disc_n - 1) * 4 + 1) if (disc_n > 1 and not taken_eps) else next_ep
+                ep_num = base_ep
+                while ep_num in taken_eps:
+                    ep_num += 1
             ep_title = season_meta["ep_titles"].get(ep_num, "") if season_meta else ""
             ep_suffix = f" - {ep_title}" if ep_title else ""
-            season_dir = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {season_num:02d}")
             target_name = f"{show_label} - S{season_num:02d}E{ep_num:02d}{ep_suffix}{ext}"
             if os.path.exists(os.path.join(season_dir, target_name)):
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
@@ -206,7 +246,11 @@ def route_tv_batch(items, cfg):
             saved = _move_no_overwrite(fpath, season_dir, target_name)
             log_rename_event("TV_ORGANIZED", fname, f"finished/{show_label}/Season {season_num:02d}/{saved}", f"Guided S{season_num:02d}E{ep_num:02d}")
             log(f"   -> TV Organized: finished/{show_label}/Season {season_num:02d}/{saved}", max_lines)
-            next_ep = ep_num + 1
+            taken_eps.add(ep_num)
+            low_open = 1
+            while low_open in taken_eps:
+                low_open += 1
+            next_ep = low_open
             _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
         else:
             raw_title = resolve_source_title(fpath, fname)
