@@ -77,11 +77,12 @@ def process_finished():
         route_media_file(fpath, fname, title, info, is_short, is_low, tmp_snap, cfg)
 
 
+    if is_tv_mode and tv_batch:
+        route_tv_batch(tv_batch, cfg)
+
 if __name__ == "__main__":
     with single_instance_lock() as acquired:
         if not acquired:
             sys.exit(0)
         process_finished()
 
-    if is_tv_mode and tv_batch:
-        route_tv_batch(tv_batch, cfg)
