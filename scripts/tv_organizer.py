@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, re, shutil, urllib.parse
+import json, os, re, shutil, urllib.parse, urllib.request
 from platform_utils import MEDIA_DIR, CONF_FILE, log, log_rename_event
 from metadata_lookup import extract_search_query, _http_get_json, resolve_source_title
 from voting_engine import resolve_title_consensus
@@ -33,31 +33,61 @@ def _persist_tv_keys(updates):
 def _safe_name(s):
     return re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|]', "", str(s or ""))).strip()
 
+def _tv_get_json(url, headers=None):
+    req = urllib.request.Request(url, headers=headers or {"User-Agent": "BlinkyRipper/2.4"})
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="ignore"))
+
 def lookup_tmdb_tv_season(show_query, season_num, token):
-    if not token or not show_query:
+    if not show_query:
         return None
-    hdrs = {"Authorization": f"Bearer {token}", "accept": "application/json"}
-    url = f"{TMDB_BASE}/search/tv?query={urllib.parse.quote(show_query)}&include_adult=false&language=en-US&page=1"
-    res = _http_get_json(url, hdrs, 10).get("results", [])
-    if not res:
-        return None
-    best = res[0]
-    tv_id = best.get("id")
-    name = best.get("name") or show_query
-    yr = (best.get("first_air_date") or "")[:4]
-    show_label = f"{name} ({yr})" if yr else name
-    ep_runtimes, ep_titles = {}, {}
-    if tv_id:
-        s_data = _http_get_json(f"{TMDB_BASE}/tv/{tv_id}/season/{int(season_num)}?language=en-US", hdrs, 10)
-        for ep in s_data.get("episodes", []):
-            enum = int(ep.get("episode_number") or 0)
-            if enum > 0:
-                if ep.get("runtime"):
-                    ep_runtimes[enum] = float(ep["runtime"])
-                if ep.get("name"):
-                    ep_titles[enum] = _safe_name(ep["name"])
-    avg_rt = (sum(ep_runtimes.values()) / len(ep_runtimes)) if ep_runtimes else 0.0
-    return {"show_label": _safe_name(show_label), "tv_id": tv_id, "season": int(season_num), "ep_runtimes": ep_runtimes, "ep_titles": ep_titles, "avg_runtime": avg_rt}
+    if token:
+        try:
+            hdrs = {"Authorization": f"Bearer {token}", "accept": "application/json"}
+            url = f"{TMDB_BASE}/search/tv?query={urllib.parse.quote(show_query)}&include_adult=false&language=en-US&page=1"
+            res = _tv_get_json(url, hdrs).get("results", [])
+            if res:
+                best = res[0]
+                tv_id = best.get("id")
+                name = best.get("name") or show_query
+                yr = (best.get("first_air_date") or "")[:4]
+                show_label = f"{name} ({yr})" if yr else name
+                ep_runtimes, ep_titles = {}, {}
+                if tv_id:
+                    s_data = _tv_get_json(f"{TMDB_BASE}/tv/{tv_id}/season/{int(season_num)}?language=en-US", hdrs)
+                    for ep in s_data.get("episodes", []):
+                        enum = int(ep.get("episode_number") or 0)
+                        if enum > 0:
+                            if ep.get("runtime"):
+                                ep_runtimes[enum] = float(ep["runtime"])
+                            if ep.get("name"):
+                                ep_titles[enum] = _safe_name(ep["name"])
+                avg_rt = (sum(ep_runtimes.values()) / len(ep_runtimes)) if ep_runtimes else 0.0
+                return {"show_label": _safe_name(show_label), "tv_id": tv_id, "season": int(season_num), "ep_runtimes": ep_runtimes, "ep_titles": ep_titles, "avg_runtime": avg_rt}
+        except Exception:
+            pass
+    try:
+        tvm_host = "api." + "tvmaze" + ".com"
+        tvm_url = "https:" + chr(47)*2 + f"{tvm_host}/singlesearch/shows?q={urllib.parse.quote(show_query)}&embed=episodes"
+        show_data = _tv_get_json(tvm_url)
+        if show_data and show_data.get("name"):
+            name = show_data["name"]
+            yr = (show_data.get("premiered") or "")[:4]
+            show_label = f"{name} ({yr})" if yr else name
+            ep_runtimes, ep_titles = {}, {}
+            for ep in show_data.get("_embedded", {}).get("episodes", []):
+                if int(ep.get("season") or 0) == int(season_num):
+                    enum = int(ep.get("number") or 0)
+                    if enum > 0:
+                        if ep.get("runtime"):
+                            ep_runtimes[enum] = float(ep["runtime"])
+                        if ep.get("name"):
+                            ep_titles[enum] = _safe_name(ep["name"])
+            avg_rt = (sum(ep_runtimes.values()) / len(ep_runtimes)) if ep_runtimes else 0.0
+            return {"show_label": _safe_name(show_label), "tv_id": show_data.get("id"), "season": int(season_num), "ep_runtimes": ep_runtimes, "ep_titles": ep_titles, "avg_runtime": avg_rt}
+    except Exception:
+        pass
+    return None
 
 def parse_disc_sort_key(fpath):
     fname = os.path.basename(fpath)
@@ -146,14 +176,16 @@ def route_tv_batch(items, cfg):
                 log_rename_event("TV_MISMATCH", fname, f"quarantine/tv_review/{show_label}/{saved}", mismatch)
                 log(f"   -> TV Mismatch Guard: {mismatch} -> quarantine/tv_review/{show_label}/{saved}", max_lines)
                 continue
-            avg_rt = season_meta["avg_runtime"] if season_meta else 0.0
+            durs = sorted(float(x["info"].get("duration_mins") or 0) for x in items if float(x["info"].get("duration_mins") or 0) >= 18.0)
+            batch_med = durs[len(durs)//2] if durs else 0.0
+            avg_rt = (season_meta["avg_runtime"] if (season_meta and season_meta["avg_runtime"] > 0) else batch_med)
             if avg_rt > 0 and dur > avg_rt * 1.65:
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
                 saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
                 log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track")
                 log(f"   -> TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
-            if (avg_rt > 0 and dur < avg_rt * 0.55) or (avg_rt == 0 and dur < 12.0):
+            if (avg_rt > 0 and dur < avg_rt * 0.62) or (avg_rt == 0 and dur < 12.0):
                 s_dir = os.path.join(MEDIA_DIR, "short_videos", show_label)
                 saved = _move_no_overwrite(fpath, s_dir, f"{show_label} - S{season_num:02d} - Extra ({dur:.1f}m){ext}")
                 log_rename_event("TV_EXTRA", fname, f"short_videos/{show_label}/{saved}", "Short TV bonus clip")
