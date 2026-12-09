@@ -16,6 +16,16 @@ BASENAME=$(basename "$INPUT_FILE")
 FOLDER_TAG=$(basename "$(dirname "$INPUT_FILE")")
 [ "$FOLDER_TAG" = "watch" ] && TAG_PREFIX="$BASENAME" || TAG_PREFIX="${FOLDER_TAG}_${BASENAME}"
 
+
+if [ "${DISC_MODE:-movie}" = "tv" ]; then
+  DUR_SEC=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$INPUT_FILE" 2>/dev/null | cut -d. -f1)
+  if [ -n "$DUR_SEC" ] && [ "$DUR_SEC" -gt 4680 ]; then
+    mkdir -p /output/quarantine/tv_review
+    mv "$INPUT_FILE" "/output/quarantine/tv_review/${TAG_PREFIX%.mkv}_PlayAll_${DUR_SEC}s.mkv"
+    log_msg "   -> TV Mode: Skipped oversized Play-All track (${DUR_SEC}s) -> quarantine/tv_review/"
+    exit 1
+  fi
+fi
 TRACKS=$(ffprobe -v error -select_streams a -show_entries stream=index,codec_name,channels:stream_tags=language -of csv=p=0 "$INPUT_FILE" 2>/dev/null)
 FLAT_TRACKS=$(echo "$TRACKS" | tr '\n' '|' | sed 's/|$//;s/|/ | /g')
 log_msg "[MKV Pre-Check] ${TAG_PREFIX} -> Audio Streams: ${FLAT_TRACKS:-NONE}"
