@@ -64,11 +64,10 @@ def parse_disc_sort_key(fpath):
     stem, _ = os.path.splitext(fname)
     m_disc = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", stem, re.I)
     disc_num = int(m_disc.group(1)) if m_disc else 1
-    m_trk = re.search(r"([A-Z])(\d+)_t(\d+)", stem)
-    if m_trk:
-        return (disc_num, ord(m_trk.group(1)) - ord("A"), int(m_trk.group(3)), fname.lower())
+    mtime = os.path.getmtime(fpath) if os.path.exists(fpath) else 0.0
     m_t2 = re.search(r"_t(\d+)", stem)
-    return (disc_num, 0, int(m_t2.group(1)) if m_t2 else 0, fname.lower())
+    trk = int(m_t2.group(1)) if m_t2 else 0
+    return (disc_num, mtime, trk, fname.lower())
 
 def parse_explicit_sxxexx(stem):
     m = re.search(r"S(\d{1,2})[._\s-]*E(\d{1,3})", stem, re.I)
