@@ -129,7 +129,8 @@ class TestModularRipper(unittest.TestCase):
         import platform_utils, tv_organizer
         tmp = tempfile.mkdtemp(prefix="tv_test_")
         try:
-            old_m, old_c = platform_utils.MEDIA_DIR, platform_utils.CONF_FILE
+            old_m, old_c, old_lk = platform_utils.MEDIA_DIR, platform_utils.CONF_FILE, tv_organizer.lookup_tmdb_tv_season
+            tv_organizer.lookup_tmdb_tv_season = lambda *a, **k: None
             platform_utils.MEDIA_DIR = tv_organizer.MEDIA_DIR = tmp
             platform_utils.CONF_FILE = tv_organizer.CONF_FILE = os.path.join(tmp, "organizer.conf")
             os.makedirs(os.path.join(tmp, "to_organize"), exist_ok=True)
@@ -143,6 +144,7 @@ class TestModularRipper(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(sdir, "Test Show - S01E02.mp4")))
         finally:
             platform_utils.MEDIA_DIR = tv_organizer.MEDIA_DIR = old_m
+            tv_organizer.lookup_tmdb_tv_season = old_lk
             platform_utils.CONF_FILE = tv_organizer.CONF_FILE = old_c
             shutil.rmtree(tmp, ignore_errors=True)
 
