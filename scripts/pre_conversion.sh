@@ -3,7 +3,7 @@ INPUT_FILE="$1"
 [ -f "$INPUT_FILE" ] || exit 0
 
 LOG_FILE="/output/.pending_audio_audit.log"
-CONF_FILE="/output/.organizer.conf"
+CONF_FILE="/output/../organizer.conf"
 [ -f "$CONF_FILE" ] && . "$CONF_FILE"
 ENABLE_SILENT_QUARANTINE="${ENABLE_SILENT_QUARANTINE:-true}"
 ENABLE_DTS_CONVERSION="${ENABLE_DTS_CONVERSION:-true}"
