@@ -31,7 +31,8 @@ services:
       - ${MEDIA_DIR:-${DATA_DIR:-/DATA}/ripper_media}:${DATA_DIR:-/DATA}/ripper_media
       - /var/run/docker.sock:/var/run/docker.sock
       - /dev:/dev
-      - ./scripts/makemkv_smart_rip.sh:/etc/services.d/smart_rip/run:ro
+      - ./scripts:/scripts:ro
+      - ./scripts/start_smart_rip.sh:/etc/cont-init.d/99-smart-rip.sh:ro
       - .:/repo
 
   filebrowser:
