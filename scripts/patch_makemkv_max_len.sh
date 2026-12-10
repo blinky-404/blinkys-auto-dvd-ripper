@@ -37,19 +37,19 @@ rip_filtered_titles() {
       log "[max_length] Ripping filtered episode title IDs: $R_TIDS"
       RC=0
       for TID in $R_TIDS; do
-        $MAKEMKV_CLI $MAKEMKV_COMMON_OPTS --minlength="$R_MIN" mkv "$R_SRC" "$TID" "$R_OUT" | process_makemkvcon_output "$R_SRC" || RC=$?
+        $MAKEMKV_CLI $(echo "$(echo "$MAKEMKV_COMMON_OPTS" | sed "s/--minlength=[0-9]*//g")" | sed "s/--minlength=[0-9]*//g") --minlength="$R_MIN" mkv "$R_SRC" "$TID" "$R_OUT" | process_makemkvcon_output "$R_SRC" || RC=$?
       done
       return $RC
     fi
   fi
   R_MIN=$((R_MOV_MIN * 60))
-  $MAKEMKV_CLI $MAKEMKV_COMMON_OPTS --minlength="$R_MIN" mkv "$R_SRC" all "$R_OUT" | process_makemkvcon_output "$R_SRC"
+  $MAKEMKV_CLI $(echo "$(echo "$MAKEMKV_COMMON_OPTS" | sed "s/--minlength=[0-9]*//g")" | sed "s/--minlength=[0-9]*//g") --minlength="$R_MIN" mkv "$R_SRC" all "$R_OUT" | process_makemkvcon_output "$R_SRC"
 }
 HELPER
 
 awk '
   /^log\(\)/ { print; while ((getline line < "/tmp/rip_helper.sh") > 0) print line; next }
-  /\$MAKEMKV_CLI \$MAKEMKV_COMMON_OPTS mkv "\$SRC" all "\$OUTPUT_DIR"/ {
+  /\$MAKEMKV_CLI \$(echo "$(echo "$MAKEMKV_COMMON_OPTS" | sed "s/--minlength=[0-9]*//g")" | sed "s/--minlength=[0-9]*//g") mkv "\$SRC" all "\$OUTPUT_DIR"/ {
     print "        rip_filtered_titles \"$SRC\" \"$OUTPUT_DIR\""
     next
   }
