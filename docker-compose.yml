@@ -31,6 +31,7 @@ services:
       - ${MEDIA_DIR:-${DATA_DIR:-/DATA}/ripper_media}:${DATA_DIR:-/DATA}/ripper_media
       - /var/run/docker.sock:/var/run/docker.sock
       - /dev:/dev
+      - ./scripts/makemkv_smart_rip.sh:/etc/services.d/smart_rip/run:ro
       - .:/repo
 
   filebrowser:
@@ -64,7 +65,7 @@ services:
       - USER_ID=${PUID:-1000}
       - GROUP_ID=${PGID:-1000}
       - TZ=${TZ:-America/Los_Angeles}
-      - AUTO_DISC_RIPPER=1
+      - AUTO_DISC_RIPPER=0
       - AUTO_DISC_RIPPER_EJECT=1
       # Skip short trailers/menus under 10 mins (600s); keep featurettes & movies
       - AUTO_DISC_RIPPER_MIN_TITLE_LENGTH=${MIN_RIP_SECONDS:-600}
