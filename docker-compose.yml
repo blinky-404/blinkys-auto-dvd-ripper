@@ -32,6 +32,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /dev:/dev
       - ./scripts/patch_makemkv_max_len.sh:/etc/cont-init.d/99-max-length.sh:ro
+      - ./scripts/patch_makemkv_max_len.sh:/etc/cont-init.d/99-max-length.sh:ro
       - .:/repo
 
   filebrowser:
@@ -76,6 +77,7 @@ services:
       - ${MEDIA_DIR:-${DATA_DIR:-/DATA}/ripper_media}:/storage
       - ${SYSTEM_DIR:-${DATA_DIR:-/DATA}/ripper_system}:/sysdata
       - /dev:/dev
+      - ./scripts/patch_makemkv_max_len.sh:/etc/cont-init.d/99-max-length.sh:ro
 
   handbrake:
     logging: *default-logging
