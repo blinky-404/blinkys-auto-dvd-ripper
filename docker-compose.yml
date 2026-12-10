@@ -31,8 +31,7 @@ services:
       - ${MEDIA_DIR:-${DATA_DIR:-/DATA}/ripper_media}:${DATA_DIR:-/DATA}/ripper_media
       - /var/run/docker.sock:/var/run/docker.sock
       - /dev:/dev
-      - ./scripts/makemkv_smart_rip.sh:/etc/services.d/autodiscripper-0/run:ro
-      - ./scripts/noop_sleep.sh:/etc/services.d/autodiscripper-1/run:ro
+      - ./scripts/makemkv_smart_rip.sh:/etc/services.d/autodiscripper/run:ro
       - .:/repo
 
   filebrowser:
