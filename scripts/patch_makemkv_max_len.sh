@@ -22,7 +22,7 @@ rip_filtered_titles() {
   fi
   if [ "$R_MODE" = "tv" ]; then
     R_MIN=$((R_TV_MIN * 60))
-    R_MAX=4680
+    R_MAX=6300
     log "[max_length] TV Mode active: scanning titles for ${R_MIN}s..${R_MAX}s (skipping >78m Play-All tracks)..."
     R_TIDS=$($MAKEMKV_CLI -r info "$R_SRC" 2>/dev/null | awk -F',' -v min="$R_MIN" -v max="$R_MAX" '
       /^TINFO:[0-9]+,9,0,/ {
