@@ -65,6 +65,7 @@ UI_DEFAULTS = {
     "TV_SHOW_NAME": "",
     "TV_SEASON": "1",
     "TV_NEXT_EPISODE": "1",
+    "TV_AVG_RUNTIME": "0",
     "TV_MIN_RIP_MINS": "15",
     "AI_PROMPT_VISION": "",
     "AI_PROMPT_LABEL_CLEANUP": "",
@@ -279,6 +280,13 @@ async def reset_config_defaults():
 @app.post("/api/config")
 async def save_config(request: Request):
     data = await request.json()
+    if data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
+        try:
+            from tv_organizer import lookup_tmdb_tv_season
+            m = lookup_tmdb_tv_season(data["TV_SHOW_NAME"], int(data.get("TV_SEASON") or 1), data.get("TMDB_TOKEN", ""))
+            data["TV_AVG_RUNTIME"] = str(int(round(m["avg_runtime"]))) if (m and m.get("avg_runtime")) else "0"
+        except Exception:
+            data["TV_AVG_RUNTIME"] = "0"
     write_conf(data)
     cpu_pct = int(data.get("MAX_CPU_PERCENT", 100))
     if 10 <= cpu_pct < 100:

@@ -234,9 +234,16 @@ def route_tv_batch(items, cfg):
                 ep_num = base_ep
                 while ep_num in taken_eps:
                     ep_num += 1
+            is_double = bool(avg_rt > 0 and (avg_rt * 1.65 <= dur <= avg_rt * 2.35) and (ep_num + 1) not in taken_eps)
             ep_title = season_meta["ep_titles"].get(ep_num, "") if season_meta else ""
-            ep_suffix = f" - {ep_title}" if ep_title else ""
-            target_name = f"{show_label} - S{season_num:02d}E{ep_num:02d}{ep_suffix}{ext}"
+            if is_double:
+                ep2 = season_meta["ep_titles"].get(ep_num + 1, "") if season_meta else ""
+                ct = f"{ep_title} & {ep2}" if (ep_title and ep2) else (ep_title or ep2)
+                ep_suffix = f" - {ct}" if ct else ""
+                target_name = f"{show_label} - S{season_num:02d}E{ep_num:02d}-E{ep_num+1:02d}{ep_suffix}{ext}"
+            else:
+                ep_suffix = f" - {ep_title}" if ep_title else ""
+                target_name = f"{show_label} - S{season_num:02d}E{ep_num:02d}{ep_suffix}{ext}"
             if os.path.exists(os.path.join(season_dir, target_name)):
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
                 saved = _move_no_overwrite(fpath, q_dir, target_name)
@@ -247,6 +254,8 @@ def route_tv_batch(items, cfg):
             log_rename_event("TV_ORGANIZED", fname, f"finished/{show_label}/Season {season_num:02d}/{saved}", f"Guided S{season_num:02d}E{ep_num:02d}")
             log(f"   -> TV Organized: finished/{show_label}/Season {season_num:02d}/{saved}", max_lines)
             taken_eps.add(ep_num)
+            if is_double:
+                taken_eps.add(ep_num + 1)
             low_open = 1
             while low_open in taken_eps:
                 low_open += 1
