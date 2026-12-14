@@ -281,7 +281,7 @@ def route_tv_batch(items, cfg):
                 if len(re.sub(r"[^A-Za-z]", "", c_title)) < 2:
                     tv_cfg = dict(cfg)
                     tv_cfg["PRIMARY_DB"] = "tvmaze" if cfg.get("PRIMARY_DB") == "musicbrainz" else cfg.get("PRIMARY_DB", "tmdb")
-                    title, _, held, _ = resolve_title_consensus(fpath, fname, info, query, tv_cfg)
+                    title, held = (query.title(), False) if (query and len(re.sub(r"[^A-Za-z]", "", query)) >= 3) else resolve_title_consensus(fpath, fname, info, query, tv_cfg)[:2]
                     if held or not title:
                         continue
                     c_title = re.sub(r"[^A-Za-z0-9 &:'!-]", "", re.sub(r"\s*\(\d{4}\)", "", title)).strip() or "Unknown Show"
