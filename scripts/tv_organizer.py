@@ -170,6 +170,7 @@ def _match_episode_via_ai(fpath, dur_mins, ep_titles, cfg):
             + listing
         )
         ans = str(identify_with_ai(fpath, min(240.0, max(60.0, dur_mins * 60.0)), "/tmp", ai_cfg) or "").strip()
+        ans = re.sub(r"\bseason\s*\d+\b", "", ans, flags=re.I).strip()
         m = re.search(r"\b(\d{1,3})\b", ans)
         if m:
             num = int(m.group(1))
@@ -271,7 +272,7 @@ def route_tv_batch(items, cfg):
             exp_s, exp_e = parse_explicit_sxxexx(stem)
             det_s = exp_s or (int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else 1)
             stripped = re.sub(r"\b(SEASON|DISC|DISK|DVD|VOLUME|VOL|PART|PT)\s*\d{1,2}\b|\bS\d{1,2}(?:E\d{1,3}|D\d{1,2})?\b", " ", clean_lbl, flags=re.I)
-            query = extract_search_query(stripped) or extract_search_query(raw_title)
+            query = extract_search_query(stripped) or extract_search_query(base_lbl)
             s_meta = lookup_tmdb_tv_season(query, det_s, token) if query else None
             if not s_meta:
                 tv_cfg = dict(cfg)
