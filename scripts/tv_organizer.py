@@ -265,7 +265,8 @@ def route_tv_batch(items, cfg):
             _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
         else:
             raw_title = resolve_source_title(fpath, fname)
-            clean_lbl = re.sub(r"[_.-]+", " ", raw_title).strip()
+            base_lbl = re.sub(r"[-_][A-Za-z0-9]{6}$", "", raw_title)
+            clean_lbl = re.sub(r"[_.-]+", " ", base_lbl).strip()
             m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
             exp_s, exp_e = parse_explicit_sxxexx(stem)
             det_s = exp_s or (int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else 1)
