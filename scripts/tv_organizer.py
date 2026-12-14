@@ -280,8 +280,12 @@ def route_tv_batch(items, cfg):
                 title, _, held, _ = resolve_title_consensus(fpath, fname, info, query, tv_cfg)
                 if held or not title:
                     continue
-                c_title = re.sub(r"\s*\(\d{4}\)", "", title).strip()
-                s_meta = lookup_tmdb_tv_season(c_title, det_s, token) or {"show_label": _safe_name(title), "season": det_s, "ep_runtimes": {}, "ep_titles": {}, "avg_runtime": 0.0}
+                c_title = re.sub(r"\s*\(\d{4}\)", "", title).replace("(Unmatched)", "").strip()
+                if not c_title or len(c_title) < 2:
+                    c_title = query.title() if query else "Unknown Show"
+                fin_root = os.path.join(MEDIA_DIR, "finished")
+                existing = next((d for d in (os.listdir(fin_root) if os.path.isdir(fin_root) else []) if d.lower().startswith(c_title.lower())), None)
+                s_meta = lookup_tmdb_tv_season(c_title, det_s, token) or {"show_label": existing or _safe_name(c_title), "season": det_s, "ep_runtimes": {}, "ep_titles": {}, "avg_runtime": 0.0}
             safe_show = s_meta["show_label"]
             durs = sorted(float(x["info"].get("duration_mins") or 0) for x in items if float(x["info"].get("duration_mins") or 0) >= 18.0)
             avg_rt = s_meta["avg_runtime"] if s_meta["avg_runtime"] > 0 else (durs[len(durs)//2] if durs else 0.0)
