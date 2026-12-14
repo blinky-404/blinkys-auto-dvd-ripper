@@ -43,8 +43,10 @@ def lookup_tmdb_tv_season(show_query, season_num, token):
         return None
     if token:
         try:
-            hdrs = {"Authorization": f"Bearer {token}", "accept": "application/json"}
-            url = f"{TMDB_BASE}/search/tv?query={urllib.parse.quote(show_query)}&include_adult=false&language=en-US&page=1"
+            is_v4 = len(token) > 40
+            hdrs = {"Authorization": f"Bearer {token}", "accept": "application/json"} if is_v4 else {"accept": "application/json"}
+            k_q = "" if is_v4 else f"&api_key={urllib.parse.quote(token)}"
+            url = f"{TMDB_BASE}/search/tv?query={urllib.parse.quote(show_query)}&include_adult=false&language=en-US&page=1{k_q}"
             res = _tv_get_json(url, hdrs).get("results", [])
             if res:
                 best = res[0]
@@ -54,7 +56,7 @@ def lookup_tmdb_tv_season(show_query, season_num, token):
                 show_label = f"{name} ({yr})" if yr else name
                 ep_runtimes, ep_titles = {}, {}
                 if tv_id:
-                    s_data = _tv_get_json(f"{TMDB_BASE}/tv/{tv_id}/season/{int(season_num)}?language=en-US", hdrs)
+                    s_data = _tv_get_json(f"{TMDB_BASE}/tv/{tv_id}/season/{int(season_num)}?language=en-US{k_q}", hdrs)
                     for ep in s_data.get("episodes", []):
                         enum = int(ep.get("episode_number") or 0)
                         if enum > 0:
@@ -275,14 +277,16 @@ def route_tv_batch(items, cfg):
             query = extract_search_query(stripped) or extract_search_query(base_lbl)
             s_meta = lookup_tmdb_tv_season(query, det_s, token) if query else None
             if not s_meta:
-                tv_cfg = dict(cfg)
-                tv_cfg["PRIMARY_DB"] = "tvmaze" if cfg.get("PRIMARY_DB") == "musicbrainz" else cfg.get("PRIMARY_DB", "tmdb")
-                title, _, held, _ = resolve_title_consensus(fpath, fname, info, query, tv_cfg)
-                if held or not title:
-                    continue
-                c_title = re.sub(r"\s*\(\d{4}\)", "", title).replace("(Unmatched)", "").strip()
-                if not c_title or len(c_title) < 2:
-                    c_title = query.title() if query else "Unknown Show"
+                c_title = re.sub(r"[^A-Za-z0-9 &:'!-]", "", query or "").strip()
+                if len(re.sub(r"[^A-Za-z]", "", c_title)) < 2:
+                    tv_cfg = dict(cfg)
+                    tv_cfg["PRIMARY_DB"] = "tvmaze" if cfg.get("PRIMARY_DB") == "musicbrainz" else cfg.get("PRIMARY_DB", "tmdb")
+                    title, _, held, _ = resolve_title_consensus(fpath, fname, info, query, tv_cfg)
+                    if held or not title:
+                        continue
+                    c_title = re.sub(r"[^A-Za-z0-9 &:'!-]", "", re.sub(r"\s*\(\d{4}\)", "", title)).strip() or "Unknown Show"
+                else:
+                    c_title = c_title.title() if c_title.isupper() else c_title
                 fin_root = os.path.join(MEDIA_DIR, "finished")
                 existing = next((d for d in (os.listdir(fin_root) if os.path.isdir(fin_root) else []) if d.lower().startswith(c_title.lower())), None)
                 s_meta = lookup_tmdb_tv_season(c_title, det_s, token) or {"show_label": existing or _safe_name(c_title), "season": det_s, "ep_runtimes": {}, "ep_titles": {}, "avg_runtime": 0.0}
