@@ -8,7 +8,7 @@
 </head>
 <body>
   <aside>
-    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.4.0</p></div>
+    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.5.0</p></div>
     <nav>
       <button class="active" onclick="tab('dash',this)">Dashboard</button>
       <button onclick="tab('mkv',this)">MakeMKV</button>
@@ -38,7 +38,7 @@
     </div>
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
       <strong style="color:#38bdf8;font-size:13px;">TV Box-Set Session Settings</strong>
-      <label style="font-size:12px;color:#e2e8f0;cursor:pointer;"><input type="checkbox" id="cfg-TV_AUTO_MODE" onchange="toggleTvAuto()"> 100% Automatic Mode (detect show &amp; season from disc labels)</label>
+      <label style="font-size:12px;color:#e2e8f0;cursor:pointer;"><input type="checkbox" id="cfg-TV_AUTO_MODE" onchange="toggleTvAuto(true)"> 100% Automatic Mode (Default — auto-detects show, season &amp; episode titles)</label>
     </div>
     <div id="tv-guided-fields" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;">
       <label style="font-size:12px;color:#94a3b8;">Show Name<input type="text" id="cfg-TV_SHOW_NAME" placeholder="e.g. The Office" style="width:100%;margin-top:4px;"></label>
@@ -355,10 +355,15 @@ async function setDiscMode(mode) {
   const r = await (await fetch('/api/mode', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode})})).json();
   if (r.ok) applyModeUI(r.mode, r.applied_rip_mins);
 }
-function toggleTvAuto() {
+async function toggleTvAuto(save=false) {
   const auto = document.getElementById('cfg-TV_AUTO_MODE')?.checked;
   const g = document.getElementById('tv-guided-fields');
   if (g) { g.style.opacity = auto ? '0.45' : '1'; g.style.pointerEvents = auto ? 'none' : 'auto'; }
+  if (save) {
+    const p = {TV_AUTO_MODE: String(Boolean(auto))};
+    if (auto) { Object.assign(p, {TV_SHOW_NAME:'', TV_SEASON:'1', TV_NEXT_EPISODE:'1'}); ['TV_SHOW_NAME','TV_SEASON','TV_NEXT_EPISODE'].forEach((k,i)=>{const e=document.getElementById('cfg-'+k);if(e)e.value=i?'1':'';}); }
+    await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(p)}); poll();
+  }
 }
 function toggleAdvPanel() {
   const p = document.getElementById('adv-panel');

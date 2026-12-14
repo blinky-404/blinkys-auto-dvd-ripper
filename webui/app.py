@@ -61,7 +61,7 @@ UI_DEFAULTS = {
     "DRIVE_MODE": "sequential",
     "MAX_CONCURRENT_DRIVES": "2",
     "DISC_MODE": "movie",
-    "TV_AUTO_MODE": "false",
+    "TV_AUTO_MODE": "true",
     "TV_SHOW_NAME": "",
     "TV_SEASON": "1",
     "TV_NEXT_EPISODE": "1",
@@ -180,7 +180,7 @@ def api_status():
         "containers": containers,
         "tv_status": {
             "mode": read_conf().get("DISC_MODE", "movie"),
-            "auto": read_conf().get("TV_AUTO_MODE", "false").lower() == "true",
+            "auto": read_conf().get("TV_AUTO_MODE", "true").lower() != "false",
             "show": read_conf().get("TV_SHOW_NAME", ""),
             "season": max(1, int(read_conf().get("TV_SEASON", "1") or 1)),
             "next_ep": max(1, int(read_conf().get("TV_NEXT_EPISODE", "1") or 1)),
@@ -262,7 +262,10 @@ async def switch_disc_mode(request: Request):
     data = await request.json()
     mode = "tv" if str(data.get("mode", "movie")).lower() == "tv" else "movie"
     cfg = read_conf()
-    write_conf({"DISC_MODE": mode})
+    upd = {"DISC_MODE": mode}
+    if mode == "tv" and cfg.get("TV_AUTO_MODE", "true").lower() != "false":
+        upd.update({"TV_AUTO_MODE": "true", "TV_SHOW_NAME": "", "TV_SEASON": "1", "TV_NEXT_EPISODE": "1", "TV_AVG_RUNTIME": "0"})
+    write_conf(upd)
     rip_mins = cfg.get("TV_MIN_RIP_MINS", "15") if mode == "tv" else cfg.get("MIN_RIP_MINS", "40")
     apply_makemkv_min_rip(rip_mins)
     return {"ok": True, "mode": mode, "applied_rip_mins": rip_mins}
@@ -280,7 +283,9 @@ async def reset_config_defaults():
 @app.post("/api/config")
 async def save_config(request: Request):
     data = await request.json()
-    if data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
+    if str(data.get("TV_AUTO_MODE", "")).lower() == "true":
+        data.update({"TV_SHOW_NAME": "", "TV_SEASON": "1", "TV_NEXT_EPISODE": "1", "TV_AVG_RUNTIME": "0"})
+    elif data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
         try:
             from tv_organizer import lookup_tmdb_tv_season
             m = lookup_tmdb_tv_season(data["TV_SHOW_NAME"], int(data.get("TV_SEASON") or 1), data.get("TMDB_TOKEN", ""))

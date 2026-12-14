@@ -39,3 +39,5 @@ MAX_CPU_PERCENT=100
 # Multi-Drive Modes: sequential | simultaneous
 DRIVE_MODE="sequential"
 MAX_CONCURRENT_DRIVES=1
+
+TV_AUTO_MODE=true

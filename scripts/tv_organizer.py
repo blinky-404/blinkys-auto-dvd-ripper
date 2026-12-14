@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import json, os, re, shutil, urllib.parse, urllib.request
 from platform_utils import MEDIA_DIR, CONF_FILE, log, log_rename_event
-from metadata_lookup import extract_search_query, _http_get_json, resolve_source_title
+from metadata_lookup import extract_search_query, _http_get_json, resolve_source_title, is_generic_name
 from voting_engine import resolve_title_consensus
 
 TMDB_BASE = "https:" + chr(47)*2 + "api.themoviedb.org/3"
@@ -135,6 +135,8 @@ def _pipeline_still_active():
     return False
 
 def _check_disc_mismatch(raw_title, show_input, season_num, next_ep):
+    if is_generic_name(raw_title):
+        return None
     clean = re.sub(r"[_.-]+", " ", raw_title).strip()
     m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean, re.I)
     if m_s and int(m_s.group(1)) != int(season_num):
@@ -179,7 +181,7 @@ def _match_episode_via_ai(fpath, dur_mins, ep_titles, cfg):
 
 def route_tv_batch(items, cfg):
     max_lines = int(cfg.get("LOG_MAX_LINES", 500))
-    auto_mode = cfg.get("TV_AUTO_MODE", "false").lower() == "true"
+    auto_mode = cfg.get("TV_AUTO_MODE", "true").lower() != "false"
     show_input = cfg.get("TV_SHOW_NAME", "").strip()
     season_num = max(1, int(cfg.get("TV_SEASON", 1) or 1))
     next_ep = max(1, int(cfg.get("TV_NEXT_EPISODE", 1) or 1))
@@ -263,24 +265,51 @@ def route_tv_batch(items, cfg):
             _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
         else:
             raw_title = resolve_source_title(fpath, fname)
-            query = extract_search_query(raw_title)
-            tv_cfg = dict(cfg)
-            tv_cfg["PRIMARY_DB"] = "tvmaze" if cfg.get("PRIMARY_DB") == "musicbrainz" else cfg.get("PRIMARY_DB", "tmdb")
-            title, _, held, tmp_snap = resolve_title_consensus(fpath, fname, info, query, tv_cfg)
-            if held or not title:
-                continue
-            safe_show = _safe_name(title)
+            clean_lbl = re.sub(r"[_.-]+", " ", raw_title).strip()
+            m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
             exp_s, exp_e = parse_explicit_sxxexx(stem)
-            if exp_s and exp_e:
-                s_dir = os.path.join(MEDIA_DIR, "finished", safe_show, f"Season {exp_s:02d}")
-                out_n = f"{safe_show} - S{exp_s:02d}E{exp_e:02d}{ext}"
+            det_s = exp_s or (int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else 1)
+            stripped = re.sub(r"\b(SEASON|DISC|DISK|DVD|VOLUME|VOL|PART|PT)\s*\d{1,2}\b|\bS\d{1,2}(?:E\d{1,3}|D\d{1,2})?\b", " ", clean_lbl, flags=re.I)
+            query = extract_search_query(stripped) or extract_search_query(raw_title)
+            s_meta = lookup_tmdb_tv_season(query, det_s, token) if query else None
+            if not s_meta:
+                tv_cfg = dict(cfg)
+                tv_cfg["PRIMARY_DB"] = "tvmaze" if cfg.get("PRIMARY_DB") == "musicbrainz" else cfg.get("PRIMARY_DB", "tmdb")
+                title, _, held, _ = resolve_title_consensus(fpath, fname, info, query, tv_cfg)
+                if held or not title:
+                    continue
+                c_title = re.sub(r"\s*\(\d{4}\)", "", title).strip()
+                s_meta = lookup_tmdb_tv_season(c_title, det_s, token) or {"show_label": _safe_name(title), "season": det_s, "ep_runtimes": {}, "ep_titles": {}, "avg_runtime": 0.0}
+            safe_show = s_meta["show_label"]
+            durs = sorted(float(x["info"].get("duration_mins") or 0) for x in items if float(x["info"].get("duration_mins") or 0) >= 18.0)
+            avg_rt = s_meta["avg_runtime"] if s_meta["avg_runtime"] > 0 else (durs[len(durs)//2] if durs else 0.0)
+            if avg_rt > 0 and dur > avg_rt * 1.65:
+                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", safe_show)
+                saved = _move_no_overwrite(fpath, q_dir, f"{safe_show} - S{det_s:02d} - PlayAll_Review ({dur:.0f}m){ext}")
+                log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{safe_show}/{saved}", "Oversized Play-All track")
+                log(f"   -> Auto TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
+                continue
+            if (avg_rt > 0 and dur < avg_rt * 0.62) or (avg_rt == 0 and dur < 12.0):
+                e_dir = os.path.join(MEDIA_DIR, "short_videos", safe_show)
+                saved = _move_no_overwrite(fpath, e_dir, f"{safe_show} - S{det_s:02d} - Extra ({dur:.1f}m){ext}")
+                log_rename_event("TV_EXTRA", fname, f"short_videos/{safe_show}/{saved}", "Short TV bonus clip")
+                log(f"   -> Auto TV Bonus Extra ({dur:.1f}m): {saved}", max_lines)
+                continue
+            s_dir = os.path.join(MEDIA_DIR, "finished", safe_show, f"Season {det_s:02d}")
+            taken = _scan_existing_episodes(s_dir)
+            ai_ep = _match_episode_via_ai(fpath, dur, s_meta.get("ep_titles", {}), cfg)
+            if exp_s == det_s and exp_e and exp_e not in taken:
+                ep_num = exp_e
+            elif ai_ep and ai_ep not in taken:
+                ep_num = ai_ep
             else:
-                s_dir = os.path.join(MEDIA_DIR, "finished", safe_show, "Season 01")
-                out_n = f"{safe_show} - S01E{next_ep:02d}{ext}"
-                next_ep += 1
-                _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
+                m_d = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", raw_title, re.I)
+                disc_n = int(m_d.group(1)) if m_d else 1
+                ep_num = ((disc_n - 1) * 4 + 1) if (disc_n > 1 and not taken) else 1
+                while ep_num in taken:
+                    ep_num += 1
+            ep_t = s_meta.get("ep_titles", {}).get(ep_num, "")
+            out_n = f"{safe_show} - S{det_s:02d}E{ep_num:02d}{' - ' + ep_t if ep_t else ''}{ext}"
             saved = _move_no_overwrite(fpath, s_dir, out_n)
-            if tmp_snap and os.path.exists(tmp_snap):
-                shutil.move(tmp_snap, os.path.join(s_dir, f"{safe_show}_AI_preview.jpg"))
-            log_rename_event("TV_AUTO_ORGANIZED", fname, f"finished/{safe_show}/{os.path.basename(s_dir)}/{saved}", "Auto TV Mode")
-            log(f"   -> Auto TV Organized: finished/{safe_show}/{os.path.basename(s_dir)}/{saved}", max_lines)
+            log_rename_event("TV_AUTO_ORGANIZED", fname, f"finished/{safe_show}/Season {det_s:02d}/{saved}", f"Auto S{det_s:02d}E{ep_num:02d}")
+            log(f"   -> Auto TV Organized: finished/{safe_show}/Season {det_s:02d}/{saved}", max_lines)

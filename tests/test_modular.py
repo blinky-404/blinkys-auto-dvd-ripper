@@ -148,5 +148,31 @@ class TestModularRipper(unittest.TestCase):
             platform_utils.CONF_FILE = tv_organizer.CONF_FILE = old_c
             shutil.rmtree(tmp, ignore_errors=True)
 
+
+    def test_11_tv_auto_mode_season_detection_and_stale_guard(self):
+        import tv_organizer
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "to_organize"), exist_ok=True)
+            f1 = os.path.join(tmp, "to_organize", "ALIAS_SEASON_5 - B4_t00.mp4")
+            open(f1, "wb").write(b"0" * 1024)
+            os.utime(f1, (time.time() - 60, time.time() - 60))
+            orig_media, orig_conf = tv_organizer.MEDIA_DIR, tv_organizer.CONF_FILE
+            orig_lookup = tv_organizer.lookup_tmdb_tv_season
+            try:
+                tv_organizer.MEDIA_DIR = tmp
+                tv_organizer.CONF_FILE = os.path.join(tmp, "organizer.conf")
+                tv_organizer.lookup_tmdb_tv_season = lambda q, s, tok: {
+                    "show_label": "Alias (2001)", "tv_id": 2046, "season": s,
+                    "ep_runtimes": {1: 43.0}, "ep_titles": {1: "Prophet Five"}, "avg_runtime": 43.0
+                }
+                cfg = {"DISC_MODE": "tv", "TV_AUTO_MODE": "true", "TV_SHOW_NAME": "Heroes", "TV_SEASON": "4", "SKIP_PIPELINE_HOLD": "true"}
+                tv_organizer.route_tv_batch([{"fpath": f1, "fname": "ALIAS_SEASON_5 - B4_t00.mp4", "info": {"duration_mins": 43.0}}], cfg)
+                expected = os.path.join(tmp, "finished", "Alias (2001)", "Season 05", "Alias (2001) - S05E01 - Prophet Five.mp4")
+                self.assertTrue(os.path.exists(expected), f"Missing expected auto-sorted episode: {expected}")
+            finally:
+                tv_organizer.MEDIA_DIR, tv_organizer.CONF_FILE = orig_media, orig_conf
+                tv_organizer.lookup_tmdb_tv_season = orig_lookup
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
