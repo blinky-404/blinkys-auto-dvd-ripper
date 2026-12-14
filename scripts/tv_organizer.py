@@ -218,7 +218,7 @@ def route_tv_batch(items, cfg):
                 log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track")
                 log(f"   -> TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
-            if (avg_rt > 0 and dur < avg_rt * 0.72) or (avg_rt == 0 and dur < 12.0):
+            if (avg_rt > 0 and dur < avg_rt * 0.65) or (avg_rt == 0 and dur < 12.0):
                 s_dir = os.path.join(MEDIA_DIR, "short_videos", show_label)
                 saved = _move_no_overwrite(fpath, s_dir, f"{show_label} - S{season_num:02d} - Extra ({dur:.1f}m){ext}")
                 log_rename_event("TV_EXTRA", fname, f"short_videos/{show_label}/{saved}", "Short TV bonus clip")
@@ -268,7 +268,7 @@ def route_tv_batch(items, cfg):
             _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
         else:
             raw_title = resolve_source_title(fpath, fname)
-            base_lbl = re.sub(r"[-_][A-Za-z0-9]{6}$", "", re.sub(r"\s*-\s*[A-Z]\d+_t\d+$", "", raw_title, flags=re.I)).strip()
+            base_lbl = re.sub(r"(?<=[A-Za-z0-9])-[A-Za-z0-9]{6}(?=\s|-|_|$)", "", re.sub(r"\s*-\s*(?:[A-Z]\d+_t\d+|S\d+E\d+).*$", "", raw_title, flags=re.I)).strip()
             clean_lbl = re.sub(r"[_.-]+", " ", base_lbl).strip()
             m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
             exp_s, exp_e = parse_explicit_sxxexx(stem)
@@ -299,7 +299,7 @@ def route_tv_batch(items, cfg):
                 log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{safe_show}/{saved}", "Oversized Play-All track")
                 log(f"   -> Auto TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
-            if (avg_rt > 0 and dur < avg_rt * 0.72) or (avg_rt == 0 and dur < 12.0):
+            if (avg_rt > 0 and dur < avg_rt * 0.65) or (avg_rt == 0 and dur < 12.0):
                 e_dir = os.path.join(MEDIA_DIR, "short_videos", safe_show)
                 saved = _move_no_overwrite(fpath, e_dir, f"{safe_show} - S{det_s:02d} - Extra ({dur:.1f}m){ext}")
                 log_rename_event("TV_EXTRA", fname, f"short_videos/{safe_show}/{saved}", "Short TV bonus clip")
