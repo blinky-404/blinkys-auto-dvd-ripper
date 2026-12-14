@@ -212,13 +212,13 @@ def route_tv_batch(items, cfg):
             durs = sorted(float(x["info"].get("duration_mins") or 0) for x in items if float(x["info"].get("duration_mins") or 0) >= 18.0)
             batch_med = durs[len(durs)//2] if durs else 0.0
             avg_rt = (season_meta["avg_runtime"] if (season_meta and season_meta["avg_runtime"] > 0) else batch_med)
-            if avg_rt > 0 and dur > avg_rt * 1.65:
+            if avg_rt > 0 and dur > avg_rt * 1.35 and not (avg_rt * 1.65 <= dur <= avg_rt * 2.25):
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
                 saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
                 log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track")
                 log(f"   -> TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
-            if (avg_rt > 0 and dur < avg_rt * 0.62) or (avg_rt == 0 and dur < 12.0):
+            if (avg_rt > 0 and dur < avg_rt * 0.72) or (avg_rt == 0 and dur < 12.0):
                 s_dir = os.path.join(MEDIA_DIR, "short_videos", show_label)
                 saved = _move_no_overwrite(fpath, s_dir, f"{show_label} - S{season_num:02d} - Extra ({dur:.1f}m){ext}")
                 log_rename_event("TV_EXTRA", fname, f"short_videos/{show_label}/{saved}", "Short TV bonus clip")
@@ -268,7 +268,7 @@ def route_tv_batch(items, cfg):
             _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
         else:
             raw_title = resolve_source_title(fpath, fname)
-            base_lbl = re.sub(r"[-_][A-Za-z0-9]{6}$", "", raw_title)
+            base_lbl = re.sub(r"[-_][A-Za-z0-9]{6}$", "", re.sub(r"\s*-\s*[A-Z]\d+_t\d+$", "", raw_title, flags=re.I)).strip()
             clean_lbl = re.sub(r"[_.-]+", " ", base_lbl).strip()
             m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
             exp_s, exp_e = parse_explicit_sxxexx(stem)
@@ -293,13 +293,13 @@ def route_tv_batch(items, cfg):
             safe_show = s_meta["show_label"]
             durs = sorted(float(x["info"].get("duration_mins") or 0) for x in items if float(x["info"].get("duration_mins") or 0) >= 18.0)
             avg_rt = s_meta["avg_runtime"] if s_meta["avg_runtime"] > 0 else (durs[len(durs)//2] if durs else 0.0)
-            if avg_rt > 0 and dur > avg_rt * 1.65:
+            if avg_rt > 0 and dur > avg_rt * 1.35 and not (avg_rt * 1.65 <= dur <= avg_rt * 2.25):
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", safe_show)
                 saved = _move_no_overwrite(fpath, q_dir, f"{safe_show} - S{det_s:02d} - PlayAll_Review ({dur:.0f}m){ext}")
                 log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{safe_show}/{saved}", "Oversized Play-All track")
                 log(f"   -> Auto TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
-            if (avg_rt > 0 and dur < avg_rt * 0.62) or (avg_rt == 0 and dur < 12.0):
+            if (avg_rt > 0 and dur < avg_rt * 0.72) or (avg_rt == 0 and dur < 12.0):
                 e_dir = os.path.join(MEDIA_DIR, "short_videos", safe_show)
                 saved = _move_no_overwrite(fpath, e_dir, f"{safe_show} - S{det_s:02d} - Extra ({dur:.1f}m){ext}")
                 log_rename_event("TV_EXTRA", fname, f"short_videos/{safe_show}/{saved}", "Short TV bonus clip")
@@ -318,8 +318,14 @@ def route_tv_batch(items, cfg):
                 ep_num = ((disc_n - 1) * 4 + 1) if (disc_n > 1 and not taken) else 1
                 while ep_num in taken:
                     ep_num += 1
+            is_dbl = bool(avg_rt > 0 and (avg_rt * 1.65 <= dur <= avg_rt * 2.25) and (ep_num + 1) not in taken)
             ep_t = s_meta.get("ep_titles", {}).get(ep_num, "")
-            out_n = f"{safe_show} - S{det_s:02d}E{ep_num:02d}{' - ' + ep_t if ep_t else ''}{ext}"
+            if is_dbl:
+                ep2_t = s_meta.get("ep_titles", {}).get(ep_num + 1, "")
+                ct = f"{ep_t} & {ep2_t}" if (ep_t and ep2_t) else (ep_t or ep2_t)
+                out_n = f"{safe_show} - S{det_s:02d}E{ep_num:02d}-E{ep_num+1:02d}{' - ' + ct if ct else ''}{ext}"
+            else:
+                out_n = f"{safe_show} - S{det_s:02d}E{ep_num:02d}{' - ' + ep_t if ep_t else ''}{ext}"
             saved = _move_no_overwrite(fpath, s_dir, out_n)
             log_rename_event("TV_AUTO_ORGANIZED", fname, f"finished/{safe_show}/Season {det_s:02d}/{saved}", f"Auto S{det_s:02d}E{ep_num:02d}")
             log(f"   -> Auto TV Organized: finished/{safe_show}/Season {det_s:02d}/{saved}", max_lines)
