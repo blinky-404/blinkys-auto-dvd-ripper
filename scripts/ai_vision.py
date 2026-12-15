@@ -10,10 +10,7 @@ from platform_utils import SYSTEM_DIR, log
 from metadata_lookup import clean_disc_name
 
 OLLAMA_HOST = "http:" + "//127.0.0.1:11434"
-GEMINI_BASE = (
-    "https:" + "//https://googleapis.com"
-    + "/v1beta/models/gemini-2.0-flash:generateContent?key="
-)
+GEMINI_BASE = "https:" + "//generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="
 
 
 def pick_secondary_ollama_model(primary_model, cfg):
