@@ -6,14 +6,12 @@ from metadata_lookup import extract_search_query, is_generic_name
 from tv_organizer import lookup_tmdb_tv_season, _safe_name, _move_no_overwrite
 
 def _makemkv_active():
-    for pid in os.listdir("/proc"):
-        if pid.isdigit() and os.path.exists(f"/proc/{pid}/comm"):
-            try:
-                with open(f"/proc/{pid}/comm") as cf:
-                    if cf.read().strip() == "makemkvcon":
-                        return True
-            except Exception:
-                pass
+    try:
+        r = subprocess.run(["docker", "top", "makemkv"], capture_output=True, text=True, timeout=5)
+        if r.returncode == 0 and "makemkvcon" in (r.stdout or ""):
+            return True
+    except Exception:
+        pass
     return False
 
 def _ai_extract_tv_title(label, cfg):
@@ -103,7 +101,11 @@ def organize_raw_discs(cfg=None):
         season_raw = os.path.join(raw_root, show_label, f"Season {det_s:02d}")
         season_fin = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {det_s:02d}")
         disc_num = _detect_disc_num(best_lbl, season_raw, season_fin)
-        os.makedirs(season_raw, exist_ok=True)
+        os.makedirs(season_raw, mode=0o777, exist_ok=True)
+        try:
+            os.chmod(os.path.dirname(season_raw), 0o777); os.chmod(season_raw, 0o777)
+        except Exception:
+            pass
 
         for idx, fn in enumerate(mkvs):
             src_f = os.path.join(sub, fn)
