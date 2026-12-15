@@ -174,5 +174,33 @@ class TestModularRipper(unittest.TestCase):
                 tv_organizer.lookup_tmdb_tv_season = orig_lookup
 
 
+
+    def test_12_raw_organizer_unified_season_and_dvd_video_fallback(self):
+        import raw_organizer, tv_organizer
+        with tempfile.TemporaryDirectory() as tmp:
+            d1 = os.path.join(tmp, "raw", "BIG_BANG_THEORY_SEASON_5_DISC1")
+            d2 = os.path.join(tmp, "raw", "DVD_VIDEO")
+            os.makedirs(d1); os.makedirs(d2)
+            f1 = os.path.join(d1, "D1_t00.mkv"); open(f1, "wb").write(b"0" * 1024); os.utime(f1, (time.time() - 30, time.time() - 30))
+            f2 = os.path.join(d2, "D1_t00.mkv"); open(f2, "wb").write(b"0" * 1024); os.utime(f2, (time.time() - 30, time.time() - 30))
+            orig_m1, orig_m2 = raw_organizer.MEDIA_DIR, tv_organizer.MEDIA_DIR
+            orig_l1, orig_l2 = raw_organizer.lookup_tmdb_tv_season, tv_organizer.lookup_tmdb_tv_season
+            orig_p = raw_organizer.probe_media
+            try:
+                raw_organizer.MEDIA_DIR = tv_organizer.MEDIA_DIR = tmp
+                fake_meta = lambda q, s, tok: {"show_label": "The Big Bang Theory (2007)", "tv_id": 1418, "season": s, "ep_runtimes": {1: 22.0}, "ep_titles": {1: "The Skank Reflex Analysis"}, "avg_runtime": 22.0}
+                raw_organizer.lookup_tmdb_tv_season = tv_organizer.lookup_tmdb_tv_season = fake_meta
+                raw_organizer.probe_media = lambda p: {"duration_mins": 22.0}
+                cfg = {"DISC_MODE": "tv", "TV_AUTO_MODE": "true", "TV_SHOW_NAME": "The Big Bang Theory", "TV_SEASON": "5", "SKIP_PIPELINE_HOLD": "true"}
+                self.assertTrue(raw_organizer.organize_raw_discs(cfg))
+                s_raw = os.path.join(tmp, "raw", "The Big Bang Theory (2007)", "Season 05")
+                self.assertTrue(os.path.exists(os.path.join(s_raw, "The Big Bang Theory (2007) - S05D01_t00.mkv")))
+                self.assertTrue(os.path.exists(os.path.join(s_raw, "The Big Bang Theory (2007) - S05D02_t00.mkv")))
+            finally:
+                raw_organizer.MEDIA_DIR, tv_organizer.MEDIA_DIR = orig_m1, orig_m2
+                raw_organizer.lookup_tmdb_tv_season, tv_organizer.lookup_tmdb_tv_season = orig_l1, orig_l2
+                raw_organizer.probe_media = orig_p
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

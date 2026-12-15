@@ -94,7 +94,7 @@ def lookup_tmdb_tv_season(show_query, season_num, token):
 def parse_disc_sort_key(fpath):
     fname = os.path.basename(fpath)
     stem, _ = os.path.splitext(fname)
-    m_disc = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", stem, re.I)
+    m_disc = re.search(r"(?:DISC|DISK|S\d{1,2}D|D)[_\s-]*(\d{1,2})\b", stem, re.I)
     disc_num = int(m_disc.group(1)) if m_disc else 1
     mtime = os.path.getmtime(fpath) if os.path.exists(fpath) else 0.0
     m_t2 = re.search(r"_t(\d+)", stem)
@@ -233,7 +233,7 @@ def route_tv_batch(items, cfg):
             elif ai_ep and ai_ep not in taken_eps:
                 ep_num = ai_ep
             else:
-                m_d = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", raw_lbl, re.I)
+                m_d = re.search(r"(?:DISC|DISK|S\d{1,2}D|D)[_\s-]*(\d{1,2})\b", raw_lbl, re.I)
                 disc_n = int(m_d.group(1)) if m_d else 1
                 base_ep = ((disc_n - 1) * 4 + 1) if (disc_n > 1 and not taken_eps) else next_ep
                 ep_num = base_ep
@@ -313,7 +313,7 @@ def route_tv_batch(items, cfg):
             elif ai_ep and ai_ep not in taken:
                 ep_num = ai_ep
             else:
-                m_d = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", raw_title, re.I)
+                m_d = re.search(r"(?:DISC|DISK|S\d{1,2}D|D)[_\s-]*(\d{1,2})\b", raw_title, re.I)
                 disc_n = int(m_d.group(1)) if m_d else 1
                 ep_num = ((disc_n - 1) * 4 + 1) if (disc_n > 1 and not taken) else 1
                 while ep_num in taken:

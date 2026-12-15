@@ -372,11 +372,11 @@ async function toggleTvAuto(save=false) {
   if (lp) {
     lp.style.borderColor = auto ? '#10b981' : '#38bdf8';
     lp.style.color = auto ? '#6ee7b7' : '#bae6fd';
-    lp.textContent = auto ? '100% Automatic TV Mode active — insert any TV disc (auto-detects show, season & episodes)' : 'AI-Assisted Guided Mode active — enter Show Name & Season # below and click Save TV Session';
+    lp.textContent = auto ? '100% Automatic TV Mode active — reads disc labels first; uses Show/Season below as fallback for blank DVD_VIDEO discs' : 'AI-Assisted Guided Mode active — enter Show Name & Season # below and click Save TV Session';
   }
   if (save) {
     const p = {TV_AUTO_MODE: String(auto)};
-    if (auto) { Object.assign(p, {TV_SHOW_NAME:'', TV_SEASON:'1', TV_NEXT_EPISODE:'1'}); ['TV_SHOW_NAME','TV_SEASON','TV_NEXT_EPISODE'].forEach((k,i)=>{const e=document.getElementById('cfg-'+k);if(e)e.value=i?'1':'';}); }
+    
     await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(p)});
   }
 }

@@ -263,8 +263,8 @@ async def switch_disc_mode(request: Request):
     mode = "tv" if str(data.get("mode", "movie")).lower() == "tv" else "movie"
     cfg = read_conf()
     upd = {"DISC_MODE": mode}
-    if mode == "tv" and cfg.get("TV_AUTO_MODE", "true").lower() != "false":
-        upd.update({"TV_AUTO_MODE": "true", "TV_SHOW_NAME": "", "TV_SEASON": "1", "TV_NEXT_EPISODE": "1", "TV_AVG_RUNTIME": "0"})
+    if mode == "tv":
+        upd["TV_AUTO_MODE"] = "true"
     write_conf(upd)
     rip_mins = cfg.get("TV_MIN_RIP_MINS", "15") if mode == "tv" else cfg.get("MIN_RIP_MINS", "40")
     apply_makemkv_min_rip(rip_mins)
@@ -283,8 +283,7 @@ async def reset_config_defaults():
 @app.post("/api/config")
 async def save_config(request: Request):
     data = await request.json()
-    if str(data.get("TV_AUTO_MODE", "")).lower() == "true":
-        data.update({"TV_SHOW_NAME": "", "TV_SEASON": "1", "TV_NEXT_EPISODE": "1", "TV_AVG_RUNTIME": "0"})
+    if data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
     elif data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
         try:
             from tv_organizer import lookup_tmdb_tv_season
@@ -386,6 +385,10 @@ def _finished_watcher_loop():
     while True:
         try:
             time.sleep(2)
+            try:
+                import sys; sys.path.insert(0, "/app/scripts"); from raw_organizer import organize_raw_discs; organize_raw_discs()
+            except Exception:
+                pass
             if os.path.exists(trig):
                 try:
                     os.remove(trig)
@@ -399,4 +402,4 @@ def _finished_watcher_loop():
 
 threading.Thread(target=_finished_watcher_loop, daemon=True).start()
 
-apply_handbrake_bypass(read_conf().get("SKIP_HANDBRAKE", "false") == "true")
+_c0 = read_conf(); apply_handbrake_bypass(_c0.get("SKIP_HANDBRAKE", "false") == "true"); apply_makemkv_min_rip(_c0.get("TV_MIN_RIP_MINS", "15") if _c0.get("DISC_MODE", "movie") == "tv" else _c0.get("MIN_RIP_MINS", "40"))
