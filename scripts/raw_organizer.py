@@ -1,25 +1,9 @@
 #!/usr/bin/env python3
-import os, re, shutil, time
-from platform_utils import MEDIA_DIR, load_conf, log, log_rename_event
+import os, re, subprocess, time
+from platform_utils import MEDIA_DIR, SYSTEM_DIR, load_conf, log, log_rename_event
 from media_probe import probe_media
 from metadata_lookup import extract_search_query, is_generic_name
 from tv_organizer import lookup_tmdb_tv_season, _safe_name, _move_no_overwrite
-
-def _ai_clean_tv_label(raw_title, cfg):
-    clean_lbl = re.sub(r"[_.-]+", " ", str(raw_title or "")).strip()
-    m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
-    det_s = int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else None
-    stripped = re.sub(r"\b(SEASON|DISC|DISK|DVD|VOLUME|VOL|PART|PT)\s*\d{1,2}\b|\bS\d{1,2}(?:E\d{1,3}|D\d{1,2})?\b", " ", clean_lbl, flags=re.I)
-    q = extract_search_query(stripped) or extract_search_query(clean_lbl)
-    if cfg.get("AI_PROVIDER", "none") != "none" and not is_generic_name(clean_lbl):
-        try:
-            from ai_vision import normalize_disc_label_with_ai
-            ai_q = normalize_disc_label_with_ai(clean_lbl, cfg)
-            if ai_q and len(re.sub(r"[^A-Za-z]", "", ai_q)) >= 2:
-                q = re.sub(r"\b(SEASON|S)\s*\d{1,2}\b", "", ai_q, flags=re.I).strip() or q
-        except Exception:
-            pass
-    return (q or "").strip(), det_s
 
 def _makemkv_active():
     for pid in os.listdir("/proc"):
@@ -32,24 +16,41 @@ def _makemkv_active():
                 pass
     return False
 
-def _detect_disc_num(raw_dir_name, season_raw_dir, season_fin_dir):
-    m = re.search(r"(?:DISC|DISK|D)[_\s-]*(\d{1,2})\b", raw_dir_name, re.I)
+def _ai_extract_tv_title(label, cfg):
+    clean_lbl = re.sub(r"[_.-]+", " ", str(label or "")).strip()
+    m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
+    det_s = int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else None
+    q = extract_search_query(re.sub(r"\b(SEASON|DISC|DISK|DVD|VOLUME|VOL)\s*\d{1,2}\b|\bS\d{1,2}(?:E\d{1,3}|D\d{1,2})?\b", " ", clean_lbl, flags=re.I)) or clean_lbl
+    if cfg.get("AI_PROVIDER", "none") != "none" and not is_generic_name(clean_lbl):
+        obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
+        model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
+        if os.path.exists(obin) and model:
+            prompt = (
+                "Identify the official TV series or franchise name from this DVD label. "
+                "Expand abbreviations (e.g. '3STOOGES SCN' -> 'The Three Stooges') and omit season, disc, volume, or studio tags. "
+                f"Reply ONLY with the official show name. Label: '{clean_lbl}'"
+            )
+            try:
+                res = subprocess.run([obin, "run", model, prompt], capture_output=True, text=True, timeout=35)
+                ans = re.sub(r'^["\']+|["\']+$', "", (res.stdout or "").strip().splitlines()[0] if (res.stdout or "").strip() else "").strip()
+                if ans and len(re.sub(r"[^A-Za-z]", "", ans)) >= 2 and len(ans) < 80:
+                    q = ans
+            except Exception:
+                pass
+    return (q or "").strip(), det_s
+
+def _detect_disc_num(label_text, season_raw_dir, season_fin_dir):
+    m = re.search(r"(?:DISC|DISK|S\d{1,2}D|D)[_\s-]*(\d{1,2})\b", label_text, re.I)
     if m:
         return int(m.group(1))
-    seen_discs = set()
+    seen = set()
     for d in (season_raw_dir, season_fin_dir):
         if os.path.isdir(d):
             for fn in os.listdir(d):
                 md = re.search(r"S\d{1,2}D(\d{1,2})", fn, re.I)
                 if md:
-                    seen_discs.add(int(md.group(1)))
-    if seen_discs:
-        return max(seen_discs) + 1
-    if os.path.isdir(season_fin_dir):
-        eps = [f for f in os.listdir(season_fin_dir) if f.lower().endswith((".mp4", ".mkv"))]
-        if eps:
-            return (len(eps) // 4) + 1
-    return 1
+                    seen.add(int(md.group(1)))
+    return (max(seen) + 1) if seen else 1
 
 def organize_raw_discs(cfg=None):
     cfg = cfg or load_conf()
@@ -75,12 +76,15 @@ def organize_raw_discs(cfg=None):
         if newest_age < 6 or (cfg.get("SKIP_PIPELINE_HOLD") != "true" and _makemkv_active()):
             continue
 
-        base_lbl = re.sub(r"(?<=[A-Za-z0-9])-[A-Za-z0-9]{6}(?=\s|-|_|$)", "", entry).strip()
-        if is_generic_name(base_lbl):
+        folder_lbl = re.sub(r"(?<=[A-Za-z0-9])-[A-Za-z0-9]{6}(?=\s|-|_|$)", "", entry).strip()
+        file_lbl = re.sub(r"[-_\s]*[A-Z]\d+_t\d+$", "", os.path.splitext(mkvs[0])[0], flags=re.I).strip()
+        has_words = len(re.findall(r"[A-Za-z]{3,}", file_lbl)) > 0 and not is_generic_name(file_lbl)
+        best_lbl = file_lbl if has_words else folder_lbl
+
+        if is_generic_name(best_lbl):
             if hint_show:
                 query, det_s = hint_show, hint_season
             else:
-                from metadata_lookup import resolve_source_title
                 from voting_engine import resolve_title_consensus
                 f0 = os.path.join(sub, mkvs[0])
                 info0 = probe_media(f0) or {"duration_mins": 25.0}
@@ -89,7 +93,7 @@ def organize_raw_discs(cfg=None):
                     continue
                 query, det_s = re.sub(r"\s*\(\d{4}\)", "", t_ai).strip(), 1
         else:
-            query, lbl_s = _ai_clean_tv_label(base_lbl, cfg)
+            query, lbl_s = _ai_extract_tv_title(best_lbl, cfg)
             det_s = lbl_s or 1
 
         meta = lookup_tmdb_tv_season(query, det_s, token) if query else None
@@ -98,7 +102,7 @@ def organize_raw_discs(cfg=None):
 
         season_raw = os.path.join(raw_root, show_label, f"Season {det_s:02d}")
         season_fin = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {det_s:02d}")
-        disc_num = _detect_disc_num(base_lbl, season_raw, season_fin)
+        disc_num = _detect_disc_num(best_lbl, season_raw, season_fin)
         os.makedirs(season_raw, exist_ok=True)
 
         for idx, fn in enumerate(mkvs):
