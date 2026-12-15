@@ -113,7 +113,7 @@ def organize_raw_discs(cfg=None):
             dur = float(info.get("duration_mins") or 0.0)
             m_t = re.search(r"_t(\d+)", fn, re.I)
             trk = int(m_t.group(1)) if m_t else idx
-            if avg_rt > 0 and dur > avg_rt * 1.35 and not (avg_rt * 1.65 <= dur <= avg_rt * 2.25):
+            if (avg_rt > 0 and dur > avg_rt * 1.35 and not (avg_rt * 1.65 <= dur <= avg_rt * 2.25)) or dur > 110.0:
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
                 saved = _move_no_overwrite(src_f, q_dir, f"{show_label} - S{det_s:02d}D{disc_num:02d} - PlayAll_Review ({dur:.0f}m).mkv")
                 log_rename_event("RAW_TV_QUARANTINE", fn, f"quarantine/tv_review/{show_label}/{saved}", "Pre-HandBrake Play-All filter")
