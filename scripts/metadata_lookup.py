@@ -37,13 +37,17 @@ def is_generic_name(name):
 
 def resolve_source_title(fpath, fname):
     stem, _ = os.path.splitext(fname)
+    if re.search(r"\s-\sS\d{1,2}(?:D\d{1,2}|E\d{1,3})", stem, re.I):
+        return stem
     parent = os.path.basename(os.path.dirname(fpath))
-    if not is_generic_name(parent):
+    if not is_generic_name(parent) and not re.fullmatch(r"season\s*\d+", parent.strip(), re.I):
         return parent
     raw_root = os.path.join(MEDIA_DIR, "raw")
     for r, _, r_files in os.walk(raw_root):
         if f"{stem}.mkv" in r_files and os.path.abspath(r) != os.path.abspath(raw_root):
             raw_folder = os.path.basename(r)
+            if re.fullmatch(r"season\s*\d+", raw_folder.strip(), re.I):
+                raw_folder = os.path.basename(os.path.dirname(r))
             if not is_generic_name(raw_folder):
                 return raw_folder
     return stem
