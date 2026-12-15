@@ -11,7 +11,7 @@ from metadata_lookup import clean_disc_name
 
 OLLAMA_HOST = "http:" + "//127.0.0.1:11434"
 GEMINI_BASE = (
-    "https:" + "//://googleapis.com"
+    "https:" + "//https://googleapis.com"
     + "/v1beta/models/gemini-2.0-flash:generateContent?key="
 )
 

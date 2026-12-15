@@ -32,7 +32,6 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /dev:/dev
       - ./scripts/patch_makemkv_max_len.sh:/etc/cont-init.d/99-max-length.sh:ro
-      - ./scripts/patch_makemkv_max_len.sh:/etc/cont-init.d/99-max-length.sh:ro
       - .:/repo
 
   filebrowser:

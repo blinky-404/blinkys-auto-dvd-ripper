@@ -8,7 +8,7 @@ import urllib.parse
 from platform_utils import MEDIA_DIR, log
 
 TMDB_BASE = "https:" + "//api.themoviedb.org" + "/3"
-TVMAZE_BASE = "https:" + "//://tvmaze.com" + "/singlesearch/shows?q="
+TVMAZE_BASE = "https:" + "https://tvmaze.com" + "/singlesearch/shows?q="
 MB_BASE = "https:" + "//musicbrainz.org" + "/ws/2/release/?query="
 
 GENERIC_DISC_NAMES = {

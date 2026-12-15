@@ -223,10 +223,6 @@ def restart_container(name: str):
     if name not in ("makemkv", "handbrake", "ripper-filebrowser"):
         return JSONResponse({"ok": False, "error": "Invalid container"}, status_code=400)
     threading.Thread(target=restart_container_worker, args=(name, ACTION_STATE), daemon=True).start()
-    if "SKIP_HANDBRAKE" in data:
-        apply_handbrake_bypass(str(data["SKIP_HANDBRAKE"]).lower() == "true")
-    if "MIN_RIP_MINS" in data:
-        apply_makemkv_min_rip(data["MIN_RIP_MINS"])
     return {"ok": True}
 
 
@@ -250,7 +246,7 @@ def trigger_organize():
 @app.get("/api/config")
 def get_config():
     cfg = read_conf()
-    for secret_k in ("TMDB_API_KEY", "AI_API_KEY"):
+    for secret_k in ("TMDB_TOKEN", "TMDB_API_KEY", "AI_API_KEY", "GEMINI_API_KEY"):
         if cfg.get(secret_k):
             cfg[secret_k] = "********"
     return cfg
@@ -259,7 +255,7 @@ def get_config():
 
 @app.post("/api/mode")
 async def switch_disc_mode(request: Request):
-    data = await request.json()
+    data = {k: v for k, v in (await request.json()).items() if v != "********"}
     mode = "tv" if str(data.get("mode", "movie")).lower() == "tv" else "movie"
     cfg = read_conf()
     upd = {"DISC_MODE": mode}
@@ -282,7 +278,7 @@ async def reset_config_defaults():
 
 @app.post("/api/config")
 async def save_config(request: Request):
-    data = await request.json()
+    data = {k: v for k, v in (await request.json()).items() if v != "********"}
     if False: pass
     elif data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
         try:
@@ -297,6 +293,8 @@ async def save_config(request: Request):
         cpus = round((os.cpu_count() or 2) * (cpu_pct / 100.0), 2)
         for cname in ("handbrake", "makemkv"):
             docker_sock("POST", f"/containers/{cname}/update", body=json.dumps({"NanoCpus": int(cpus * 1e9)}))
+    if "SKIP_HANDBRAKE" in data:
+        apply_handbrake_bypass(str(data["SKIP_HANDBRAKE"]).lower() == "true")
     if "MIN_RIP_MINS" in data:
         apply_makemkv_min_rip(data["MIN_RIP_MINS"])
     return {"ok": True}
@@ -304,7 +302,7 @@ async def save_config(request: Request):
 
 @app.post("/api/ai/install")
 async def ai_install(request: Request):
-    data = await request.json()
+    data = {k: v for k, v in (await request.json()).items() if v != "********"}
     m1 = (data.get("model") or "gemma3:4b").strip()
     m2 = (data.get("secondary_model") or "").strip()
     models = list(dict.fromkeys([m for m in (m1, m2) if m and m.lower() != "none"]))
@@ -368,6 +366,11 @@ def stream_media(path: str = Query(...)):
     proc = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", full, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-c:a", "aac", "-b:a", "128k", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"], stdout=subprocess.PIPE)
     return StreamingResponse(iter(lambda: proc.stdout.read(65536), b""), media_type="video/mp4")
 
+
+@app.get("/api/update-log")
+def get_update_log():
+    lp = os.path.join(LOG_DIR, "update.log")
+    return {"log": open(lp, encoding="utf-8", errors="ignore").read() if os.path.exists(lp) else ""}
 
 @app.get("/api/check-update")
 def check_update():

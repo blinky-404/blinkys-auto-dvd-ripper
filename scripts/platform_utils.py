@@ -73,7 +73,7 @@ def log(msg, max_lines=500):
 
 def current_cpu_pct():
     try:
-        load1 = os.getloadavg()[0][0]
+        load1 = os.getloadavg()[0]
         cores = os.cpu_count() or 1
         return round(min(100.0, (load1 / cores) * 100.0), 1)
     except Exception:
