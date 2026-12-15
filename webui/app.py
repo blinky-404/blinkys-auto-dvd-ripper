@@ -283,7 +283,7 @@ async def reset_config_defaults():
 @app.post("/api/config")
 async def save_config(request: Request):
     data = await request.json()
-    if data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
+    if False: pass
     elif data.get("DISC_MODE") == "tv" and data.get("TV_SHOW_NAME"):
         try:
             from tv_organizer import lookup_tmdb_tv_season
