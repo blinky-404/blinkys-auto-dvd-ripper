@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Blinky's Auto DVD Ripper v2.3.0 — Modular Media Organizer Coordinator."""
+"""Blinky's Auto DVD Ripper v2.4.1 — Modular Media Organizer Coordinator."""
 import os
 import sys
 import time

@@ -1,3 +1,4 @@
+"""FFprobe duration/resolution inspection and audio stream audit/rescue."""
 import os
 import json
 import subprocess

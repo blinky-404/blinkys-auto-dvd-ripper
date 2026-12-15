@@ -1,3 +1,4 @@
+"""Local Ollama & Google Gemini Vision/Text identification and disc-label cleanup."""
 import os
 import re
 import json

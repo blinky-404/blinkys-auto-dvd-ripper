@@ -1,3 +1,4 @@
+"""Optical drive, GPU acceleration, and Ollama AI model compatibility detection."""
 import os
 import re
 import glob

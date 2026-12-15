@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""TV series episode identification, TMDB/AI matching, and season routing."""
 import json, os, re, shutil, urllib.parse, urllib.request
 from platform_utils import MEDIA_DIR, CONF_FILE, log, log_rename_event
 from metadata_lookup import extract_search_query, _http_get_json, resolve_source_title, is_generic_name

@@ -1,3 +1,4 @@
+"""2-of-4 multi-pass database and AI Vision consensus voting engine."""
 import os
 import re
 import time

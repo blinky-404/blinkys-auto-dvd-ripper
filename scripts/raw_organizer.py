@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Pre-HandBrake TV raw season organizer, MKV title reader, and Play-All filter."""
 import os, re, subprocess, time
 from platform_utils import MEDIA_DIR, SYSTEM_DIR, load_conf, log, log_rename_event
 from media_probe import probe_media

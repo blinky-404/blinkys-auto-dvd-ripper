@@ -1,3 +1,4 @@
+"""TMDB, OMDb, TVmaze, and MusicBrainz metadata search & runtime matching."""
 import os
 import re
 import json

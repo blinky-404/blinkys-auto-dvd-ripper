@@ -1,3 +1,4 @@
+"""Docker container control, live log streaming, and MakeMKV/HandBrake config sync."""
 import os
 import re
 import glob

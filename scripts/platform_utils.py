@@ -1,3 +1,4 @@
+"""Shared paths, config persistence, file locking, and structured logging."""
 import os
 import fcntl
 from contextlib import contextmanager
