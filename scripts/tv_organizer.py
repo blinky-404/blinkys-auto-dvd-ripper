@@ -269,7 +269,7 @@ def route_tv_batch(items, cfg):
             _persist_tv_keys({"TV_NEXT_EPISODE": str(next_ep)})
         else:
             raw_title = resolve_source_title(fpath, fname)
-            base_lbl = re.sub(r"(?<=[A-Za-z0-9])-[A-Za-z0-9]{6}(?=\s|-|_|$)", "", re.sub(r"\s*-\s*(?:[A-Z]\d+_t\d+|S\d+E\d+).*$", "", raw_title, flags=re.I)).strip()
+            base_lbl = re.sub(r"(?<=[A-Za-z0-9])-[A-Za-z0-9]{6}(?=\s|-|_|$)", "", re.sub(r"\s*-\s*(?:[A-Z]\d+_t\d+|S\d+(?:D\d+|E\d+)).*$", "", raw_title, flags=re.I)).strip()
             clean_lbl = re.sub(r"[_.-]+", " ", base_lbl).strip()
             m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
             exp_s, exp_e = parse_explicit_sxxexx(stem)

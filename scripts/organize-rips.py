@@ -61,7 +61,8 @@ def process_finished():
             quarantine_silent_and_rescue_raw(fpath, fname)
             continue
 
-        if is_tv_mode:
+        file_is_tv = True if fname.startswith("[tv]") else (False if fname.startswith("[movie]") else is_tv_mode)
+        if file_is_tv:
             tv_batch.append({"fpath": fpath, "fname": fname, "info": info})
             continue
         is_short, is_low, _ = evaluate_quality(info, cfg)
@@ -77,7 +78,7 @@ def process_finished():
         route_media_file(fpath, fname, title, info, is_short, is_low, tmp_snap, cfg)
 
 
-    if is_tv_mode and tv_batch:
+    if tv_batch:
         route_tv_batch(tv_batch, cfg)
 
 if __name__ == "__main__":

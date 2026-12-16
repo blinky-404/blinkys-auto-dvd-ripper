@@ -51,10 +51,32 @@ def _detect_disc_num(label_text, season_raw_dir, season_fin_dir):
                     seen.add(int(md.group(1)))
     return (max(seen) + 1) if seen else 1
 
+def stamp_raw_disc_modes(cfg=None):
+    cfg = cfg or load_conf()
+    mode = "tv" if cfg.get("DISC_MODE", "movie").lower() == "tv" else "movie"
+    raw_root = os.path.join(MEDIA_DIR, "raw")
+    if not os.path.isdir(raw_root):
+        return
+    for entry in os.listdir(raw_root):
+        sub = os.path.join(raw_root, entry)
+        if not os.path.isdir(sub) or entry.startswith("."):
+            continue
+        mf = os.path.join(sub, ".disc_mode")
+        disc_mode = open(mf).read().strip().lower() if os.path.exists(mf) else default_mode
+        if disc_mode != "tv":
+            continue
+        if any(os.path.isdir(os.path.join(sub, x)) for x in os.listdir(sub)):
+            continue
+        mf = os.path.join(sub, ".disc_mode")
+        if not os.path.exists(mf):
+            try:
+                open(mf, "w").write(mode)
+            except Exception:
+                pass
+
 def organize_raw_discs(cfg=None):
     cfg = cfg or load_conf()
-    if cfg.get("DISC_MODE", "movie").lower() != "tv":
-        return False
+    default_mode = cfg.get("DISC_MODE", "movie").lower()
     raw_root = os.path.join(MEDIA_DIR, "raw")
     if not os.path.isdir(raw_root):
         return False

@@ -389,7 +389,7 @@ def _finished_watcher_loop():
         try:
             time.sleep(2)
             try:
-                import sys; sys.path.insert(0, "/app/scripts"); from raw_organizer import organize_raw_discs; organize_raw_discs()
+                import sys; sys.path.insert(0, "/app/scripts"); from raw_organizer import stamp_raw_disc_modes, organize_raw_discs; stamp_raw_disc_modes(); organize_raw_discs()
             except Exception:
                 pass
             if os.path.exists(trig):
