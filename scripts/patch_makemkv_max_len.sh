@@ -1,5 +1,6 @@
 #!/bin/sh
-TARGET="/etc/services.d/autodiscripper/run"
+TARGET="/etc/s6-overlay/s6-rc.d/autodiscripper/run"
+[ -f "$TARGET" ] || TARGET="/etc/services.d/autodiscripper/run"
 [ -f "$TARGET" ] || exit 0
 grep -q "rip_filtered_titles" "$TARGET" && exit 0
 
