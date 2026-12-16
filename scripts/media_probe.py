@@ -57,7 +57,7 @@ def probe_media(filepath):
 
 
 def evaluate_quality(info, cfg):
-    min_mins = float(cfg.get("MIN_RUNTIME_MINS", 45))
+    min_mins = float(cfg.get("MIN_RUNTIME_MINS") or 45)
     is_short = (
         cfg.get("ENABLE_RUNTIME_CHECK") == "true"
         and info["duration_mins"] < min_mins
@@ -65,8 +65,8 @@ def evaluate_quality(info, cfg):
     is_low = False
     reasons = []
     if cfg.get("ENABLE_QUALITY_SORT") == "true":
-        min_h = int(cfg.get("MIN_VIDEO_HEIGHT", 300))
-        min_br = int(cfg.get("MIN_VIDEO_BITRATE_KBPS", 400))
+        min_h = int(cfg.get("MIN_VIDEO_HEIGHT") or 300)
+        min_br = int(cfg.get("MIN_VIDEO_BITRATE_KBPS") or 400)
         if info["height"] < min_h:
             is_low = True
             reasons.append(f"Height {info['height']}p")

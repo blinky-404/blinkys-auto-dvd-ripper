@@ -58,7 +58,7 @@ def organize_raw_discs(cfg=None):
     raw_root = os.path.join(MEDIA_DIR, "raw")
     if not os.path.isdir(raw_root):
         return False
-    max_lines = int(cfg.get("LOG_MAX_LINES", 500))
+    max_lines = int(cfg.get("LOG_MAX_LINES") or 500)
     token = cfg.get("TMDB_TOKEN", "").strip() or cfg.get("TMDB_API_KEY", "").strip()
     hint_show = cfg.get("TV_SHOW_NAME", "").strip()
     hint_season = max(1, int(cfg.get("TV_SEASON", "1") or 1))

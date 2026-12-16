@@ -184,7 +184,7 @@ def _match_episode_via_ai(fpath, dur_mins, ep_titles, cfg):
     return None
 
 def route_tv_batch(items, cfg):
-    max_lines = int(cfg.get("LOG_MAX_LINES", 500))
+    max_lines = int(cfg.get("LOG_MAX_LINES") or 500)
     auto_mode = cfg.get("TV_AUTO_MODE", "true").lower() != "false"
     show_input = cfg.get("TV_SHOW_NAME", "").strip()
     season_num = max(1, int(cfg.get("TV_SEASON", 1) or 1))
