@@ -1,5 +1,5 @@
 #!/bin/sh
-TARGET="/etc/s6-overlay/s6-rc.d/autodiscripper/run"
+TARGET="/opt/makemkv/bin/autodiscripper"
 [ -f "$TARGET" ] || TARGET="/etc/services.d/autodiscripper/run"
 [ -f "$TARGET" ] || exit 0
 grep -q "rip_filtered_titles" "$TARGET" && exit 0
