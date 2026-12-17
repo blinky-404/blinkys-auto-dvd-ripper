@@ -349,46 +349,53 @@ def search_tmdb_movie_candidates(queries, cfg, limit=6):
     return cands
 
 
-def _ollama_env():
-    from platform_utils import SYSTEM_DIR
-    env = os.environ.copy()
-    env["OLLAMA_MODELS"] = os.path.join(SYSTEM_DIR, "ollama/models")
-    env.setdefault("OLLAMA_HOST", "127.0.0.1:11434")
-    return env
+OLLAMA_URL = "http:" + "//127.0.0.1:11434"
 
 def _ensure_ollama_running(obin):
-    env = _ollama_env()
+    from platform_utils import SYSTEM_DIR
+    env = dict(os.environ, OLLAMA_MODELS=os.path.join(SYSTEM_DIR, "ollama/models"), OLLAMA_HOST="127.0.0.1:11434")
     try:
-        urllib.request.urlopen("http://127.0.0", timeout=1)
-        return env
+        urllib.request.urlopen(f"{OLLAMA_URL}/", timeout=1)
+        return True
     except Exception:
         pass
+    if not os.path.exists(obin):
+        return False
     try:
         subprocess.Popen([obin, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(10):
+        for _ in range(15):
             time.sleep(0.5)
             try:
-                urllib.request.urlopen("http://127.0.0", timeout=1)
-                break
+                urllib.request.urlopen(f"{OLLAMA_URL}/", timeout=1)
+                return True
             except Exception:
                 pass
     except Exception:
         pass
-    return env
+    return False
+
+def _ollama_text_prompt(obin, model, prompt, timeout=45):
+    if not _ensure_ollama_running(obin) or not model:
+        return ""
+    try:
+        payload = json.dumps({"model": model, "prompt": prompt, "stream": False, "keep_alive": "5m", "options": {"num_predict": 48, "temperature": 0.1}}).encode()
+        req = urllib.request.Request(f"{OLLAMA_URL}/api/generate", data=payload, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return (json.loads(resp.read().decode()).get("response") or "").strip()
+    except Exception:
+        return ""
 
 def _pick_text_ollama_model(obin, cfg):
     m = cfg.get("LOCAL_AI_MODEL", "").strip()
     if m and not any(v in m.lower() for v in ("moondream", "llava", "bakllava")):
         return m
-    try:
-        env = _ensure_ollama_running(obin)
-        out = subprocess.check_output([obin, "list"], env=env, text=True, timeout=5)
-        for line in out.splitlines()[1:]:
-            name = (line.split() or [""])[0].strip()
-            if name and not any(v in name.lower() for v in ("moondream", "llava", "bakllava")):
-                return name
-    except Exception:
-        pass
+    from platform_utils import SYSTEM_DIR
+    mdir = os.path.join(SYSTEM_DIR, "ollama/models/manifests/registry.ollama.ai/library")
+    if os.path.isdir(mdir):
+        for name in sorted(os.listdir(mdir)):
+            if not any(v in name.lower() for v in ("moondream", "llava", "bakllava")):
+                tags = os.listdir(os.path.join(mdir, name))
+                return f"{name}:{tags[0]}" if tags else name
     return m
 
 def ai_clean_movie_label(raw_label, cfg):
@@ -397,7 +404,7 @@ def ai_clean_movie_label(raw_label, cfg):
     from platform_utils import SYSTEM_DIR
     obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
     model = _pick_text_ollama_model(obin, cfg)
-    if not (os.path.exists(obin) and model):
+    if not model:
         return ""
     cleaned = re.sub(r"\[(?:tv|movie)\]|_AI_HOLD", " ", raw_label, flags=re.I)
     cleaned = re.sub(r"[-_\s]*[A-Z]\d+_t\d+", " ", cleaned, flags=re.I)
@@ -408,16 +415,12 @@ def ai_clean_movie_label(raw_label, cfg):
         "'THE_SOCIAL_NETWORK Social Network, The' -> 'The Social Network'). "
         f"Reply ONLY with the movie title, nothing else. Label: '{cleaned}'"
     )
-    try:
-        res = subprocess.run([obin, "run", model, prompt], env=_ensure_ollama_running(obin), capture_output=True, text=True, timeout=45)
-        ans = (res.stdout or "").strip().splitlines()[0] if (res.stdout or "").strip() else ""
-        ans = ans.strip(chr(34) + chr(39)).strip()
-        if ans and len(re.sub(r"[^A-Za-z0-9]", "", ans)) >= 2 and len(ans) < 90:
-            return ans
-    except Exception:
-        pass
+    raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=45)
+    ans = raw_ans.splitlines()[0] if raw_ans else ""
+    ans = ans.strip(chr(34) + chr(39)).strip()
+    if ans and len(re.sub(r"[^A-Za-z0-9]", "", ans)) >= 2 and len(ans) < 90:
+        return ans
     return ""
-
 
 def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
     if not cands:
@@ -459,7 +462,7 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
     from platform_utils import SYSTEM_DIR
     obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
     model = _pick_text_ollama_model(obin, cfg)
-    if os.path.exists(obin) and model:
+    if model:
         nl = chr(10)
         lines = []
         for idx, c in enumerate(viable, 1):
@@ -472,19 +475,16 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
             "and allow up to +35 mins longer runtime for Extended/Director's Editions. Reply ONLY with the number (1-6) or 0 if none fit:" + nl
             + nl.join(lines)
         )
-        try:
-            res = subprocess.run([obin, "run", model, prompt], env=_ensure_ollama_running(obin), capture_output=True, text=True, timeout=45)
-            m = re.search(r"\b([0-6])\b", (res.stdout or "").strip())
-            if m:
-                pick = int(m.group(1))
-                if pick == 0:
-                    return None, ""
-                if 1 <= pick <= len(viable):
-                    best = viable[pick - 1]
-                    rt_s = f"rt={best['runtime']}m~{actual_mins:.0f}m" if best.get("runtime") else "rt=n/a"
-                    return best["formatted"], f"TMDB+AI({','.join(best.get('countries') or ['?'])}, {rt_s})"
-        except Exception:
-            pass
+        raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=45)
+        m = re.search(r"\b([0-6])\b", raw_ans)
+        if m:
+            pick = int(m.group(1))
+            if pick == 0:
+                return None, ""
+            if 1 <= pick <= len(viable):
+                best = viable[pick - 1]
+                rt_s = f"rt={best['runtime']}m~{actual_mins:.0f}m" if best.get("runtime") else "rt=n/a"
+                return best["formatted"], f"TMDB+AI({','.join(best.get('countries') or ['?'])}, {rt_s})"
     best = viable[0]
     if _score(best) >= 40:
         rt_s = f"rt={best['runtime']}m~{actual_mins:.0f}m" if best.get("runtime") else "rt=n/a"
