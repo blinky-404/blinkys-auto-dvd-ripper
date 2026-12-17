@@ -1,3 +1,4 @@
+import time
 """TMDB, OMDb, TVmaze, and MusicBrainz metadata search & runtime matching."""
 import os
 import re
@@ -348,12 +349,40 @@ def search_tmdb_movie_candidates(queries, cfg, limit=6):
     return cands
 
 
+def _ollama_env():
+    from platform_utils import SYSTEM_DIR
+    env = os.environ.copy()
+    env["OLLAMA_MODELS"] = os.path.join(SYSTEM_DIR, "ollama/models")
+    env.setdefault("OLLAMA_HOST", "127.0.0.1:11434")
+    return env
+
+def _ensure_ollama_running(obin):
+    env = _ollama_env()
+    try:
+        urllib.request.urlopen("http://127.0.0", timeout=1)
+        return env
+    except Exception:
+        pass
+    try:
+        subprocess.Popen([obin, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(10):
+            time.sleep(0.5)
+            try:
+                urllib.request.urlopen("http://127.0.0", timeout=1)
+                break
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return env
+
 def _pick_text_ollama_model(obin, cfg):
     m = cfg.get("LOCAL_AI_MODEL", "").strip()
     if m and not any(v in m.lower() for v in ("moondream", "llava", "bakllava")):
         return m
     try:
-        out = subprocess.check_output([obin, "list"], text=True, timeout=5)
+        env = _ensure_ollama_running(obin)
+        out = subprocess.check_output([obin, "list"], env=env, text=True, timeout=5)
         for line in out.splitlines()[1:]:
             name = (line.split() or [""])[0].strip()
             if name and not any(v in name.lower() for v in ("moondream", "llava", "bakllava")):
@@ -380,7 +409,7 @@ def ai_clean_movie_label(raw_label, cfg):
         f"Reply ONLY with the movie title, nothing else. Label: '{cleaned}'"
     )
     try:
-        res = subprocess.run([obin, "run", model, prompt], capture_output=True, text=True, timeout=30)
+        res = subprocess.run([obin, "run", model, prompt], env=_ensure_ollama_running(obin), capture_output=True, text=True, timeout=45)
         ans = (res.stdout or "").strip().splitlines()[0] if (res.stdout or "").strip() else ""
         ans = ans.strip(chr(34) + chr(39)).strip()
         if ans and len(re.sub(r"[^A-Za-z0-9]", "", ans)) >= 2 and len(ans) < 90:
@@ -444,7 +473,7 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
             + nl.join(lines)
         )
         try:
-            res = subprocess.run([obin, "run", model, prompt], capture_output=True, text=True, timeout=30)
+            res = subprocess.run([obin, "run", model, prompt], env=_ensure_ollama_running(obin), capture_output=True, text=True, timeout=45)
             m = re.search(r"\b([0-6])\b", (res.stdout or "").strip())
             if m:
                 pick = int(m.group(1))
