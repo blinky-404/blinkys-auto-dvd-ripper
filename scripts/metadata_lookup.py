@@ -348,12 +348,26 @@ def search_tmdb_movie_candidates(queries, cfg, limit=6):
     return cands
 
 
+def _pick_text_ollama_model(obin, cfg):
+    m = cfg.get("LOCAL_AI_MODEL", "").strip()
+    if m and not any(v in m.lower() for v in ("moondream", "llava", "bakllava")):
+        return m
+    try:
+        out = subprocess.check_output([obin, "list"], text=True, timeout=5)
+        for line in out.splitlines()[1:]:
+            name = (line.split() or [""])[0].strip()
+            if name and not any(v in name.lower() for v in ("moondream", "llava", "bakllava")):
+                return name
+    except Exception:
+        pass
+    return m
+
 def ai_clean_movie_label(raw_label, cfg):
     if cfg.get("AI_PROVIDER", "none") == "none":
         return ""
     from platform_utils import SYSTEM_DIR
     obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
-    model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
+    model = _pick_text_ollama_model(obin, cfg)
     if not (os.path.exists(obin) and model):
         return ""
     cleaned = re.sub(r"\[(?:tv|movie)\]|_AI_HOLD", " ", raw_label, flags=re.I)
@@ -415,7 +429,7 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
 
     from platform_utils import SYSTEM_DIR
     obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
-    model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
+    model = _pick_text_ollama_model(obin, cfg)
     if os.path.exists(obin) and model:
         nl = chr(10)
         lines = []
