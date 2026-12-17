@@ -35,7 +35,7 @@ if [ "$CONVERSION_STATUS" = "0" ] && [ -n "$OUTPUT_FILE" ] && [ -s "$OUTPUT_FILE
     SRC_DIR=$(dirname "$SOURCE_FILE")
     rm -f "$SOURCE_FILE" && echo "[post_conversion] Deleted source MKV: $SOURCE_FILE"
     if [ "$SRC_DIR" != "/watch" ] && [ -d "$SRC_DIR" ]; then
-      rmdir "$SRC_DIR" 2>/dev/null && echo "[post_conversion] Removed empty disc folder: $SRC_DIR"; rmdir "$(dirname "$SRC_DIR")" 2>/dev/null || true
+      [ -z "$(find "$SRC_DIR" -type f ! -name ".disc_mode" | head -n 1)" ] && rm -f "$SRC_DIR/.disc_mode"; rmdir "$SRC_DIR" 2>/dev/null && echo "[post_conversion] Removed empty disc folder: $SRC_DIR"; rmdir "$(dirname "$SRC_DIR")" 2>/dev/null || true
     fi
   fi
 
