@@ -19,7 +19,7 @@ GENERIC_DISC_NAMES = {
 
 
 def clean_disc_name(filename):
-    base = re.sub(r"^\[(?:tv|movie)\]\s*", "", os.path.splitext(filename)[0], flags=re.I)
+    base = re.sub(:r"\[(?:tv|movie)\]\s*", "", os.path.splitext(filename)[0], flags=re.I)
     base = re.sub(r"[-_](title|t)\d+$", "", base, flags=re.I)
     base = re.sub(r"^[A-Z]\d+_", "", base)
     base = re.sub(r"[-_][a-zA-Z0-9]{6}$", "", base)

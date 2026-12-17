@@ -61,7 +61,7 @@ def process_finished():
             quarantine_silent_and_rescue_raw(fpath, fname)
             continue
 
-        file_is_tv = True if fname.startswith("[tv]") else (False if fname.startswith("[movie]") else is_tv_mode)
+        file_is_tv = True if "[tv]" in fname.lower() else (False if "[movie]" in fname.lower() else is_tv_mode)
         if file_is_tv:
             tv_batch.append({"fpath": fpath, "fname": fname, "info": info})
             continue

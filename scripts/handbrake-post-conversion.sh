@@ -4,13 +4,7 @@ OUTPUT_FILE="$2"
 SOURCE_FILE="$3"
 
 if [ "$CONVERSION_STATUS" = "0" ] && [ -n "$OUTPUT_FILE" ] && [ -s "$OUTPUT_FILE" ]; then
-  D_MODE=""
-  [ -f "$(dirname "$SOURCE_FILE")/.disc_mode" ] && D_MODE=$(tr -d "[:space:]" < "$(dirname "$SOURCE_FILE")/.disc_mode")
-  [ -z "$D_MODE" ] && [ -f "$(dirname "$(dirname "$SOURCE_FILE")")/.disc_mode" ] && D_MODE=$(tr -d "[:space:]" < "$(dirname "$(dirname "$SOURCE_FILE")")/.disc_mode")
-  if [ "$D_MODE" = "movie" ] || [ "$D_MODE" = "tv" ]; then
-    OB=$(basename "$OUTPUT_FILE")
-    case "$OB" in \[*\]*) ;; *) mv -f "$OUTPUT_FILE" "$(dirname "$OUTPUT_FILE")/[${D_MODE}] ${OB}" && OUTPUT_FILE="$(dirname "$OUTPUT_FILE")/[${D_MODE}] ${OB}" ;; esac
-  fi
+
   RAW_PARENT=$(basename "$(dirname "$SOURCE_FILE")")
   PARENT_DIR=$(echo "$RAW_PARENT" | tr -cd '[:alnum:] ._-' | sed 's/^ *//;s/ *$//')
   LOWER_DIR=$(echo "$PARENT_DIR" | tr '[:upper:]' '[:lower:]' | tr -d ' _-')
