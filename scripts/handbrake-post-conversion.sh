@@ -14,8 +14,10 @@ if [ "$CONVERSION_STATUS" = "0" ] && [ -n "$OUTPUT_FILE" ] && [ -s "$OUTPUT_FILE
     *)
       OUT_DIR=$(dirname "$OUTPUT_FILE")
       OUT_BASE=$(basename "$OUTPUT_FILE")
-      case "$OUT_BASE" in
-        "$PARENT_DIR"*) ;;
+      NORM_PD=$(printf "%s" "$PARENT_DIR" | sed -E 's/^the[_ ]+//I' | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
+      NORM_OB=$(printf "%s" "$OUT_BASE" | sed -E 's/^the[_ ]+//I' | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
+      case "$NORM_OB" in
+        "$NORM_PD"*) ;;
         *)
           NEW_OUT="$OUT_DIR/${PARENT_DIR} - ${OUT_BASE}"
           mv -f "$OUTPUT_FILE" "$NEW_OUT" && OUTPUT_FILE="$NEW_OUT"

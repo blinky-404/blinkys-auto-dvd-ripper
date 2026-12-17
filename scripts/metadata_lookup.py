@@ -340,7 +340,7 @@ def search_tmdb_movie_candidates(queries, cfg, limit=6):
             "id": mid,
             "title": title,
             "year": ry,
-            "formatted": f"{title} ({ry})" if ry else title,
+            "formatted": re.sub(r"\s+", " ", re.sub(r'[*?"<>|\\/]', "", (f"{title} ({ry})" if ry else title).replace(":", " -"))).strip(),
             "runtime": rt,
             "countries": countries,
             "lang": r.get("original_language", ""),
@@ -374,11 +374,11 @@ def _ensure_ollama_running(obin):
         pass
     return False
 
-def _ollama_text_prompt(obin, model, prompt, timeout=45):
+def _ollama_text_prompt(obin, model, prompt, timeout=90):
     if not _ensure_ollama_running(obin) or not model:
         return ""
     try:
-        payload = json.dumps({"model": model, "prompt": prompt, "stream": False, "keep_alive": "5m", "options": {"num_predict": 48, "temperature": 0.1}}).encode()
+        payload = json.dumps({"model": model, "prompt": prompt, "stream": False, "keep_alive": "5m", "options": {"num_predict": 48, "num_ctx": 1024, "temperature": 0.1}}).encode()
         req = urllib.request.Request(f"{OLLAMA_URL}/api/generate", data=payload, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return (json.loads(resp.read().decode()).get("response") or "").strip()
@@ -415,7 +415,7 @@ def ai_clean_movie_label(raw_label, cfg):
         "'THE_SOCIAL_NETWORK Social Network, The' -> 'The Social Network'). "
         f"Reply ONLY with the movie title, nothing else. Label: '{cleaned}'"
     )
-    raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=45)
+    raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=90)
     ans = raw_ans.splitlines()[0] if raw_ans else ""
     ans = ans.strip(chr(34) + chr(39)).strip()
     if ans and len(re.sub(r"[^A-Za-z0-9]", "", ans)) >= 2 and len(ans) < 90:
@@ -475,7 +475,7 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
             "and allow up to +35 mins longer runtime for Extended/Director's Editions. Reply ONLY with the number (1-6) or 0 if none fit:" + nl
             + nl.join(lines)
         )
-        raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=45)
+        raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=90)
         m = re.search(r"\b([0-6])\b", raw_ans)
         if m:
             pick = int(m.group(1))
