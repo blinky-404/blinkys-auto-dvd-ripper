@@ -286,3 +286,164 @@ def query_database(query, duration_mins=0, cfg=None):
     if db == "musicbrainz":
         return lookup_musicbrainz(query)
     return None
+
+def _tmdb_auth(url, token):
+    t = (token or "").strip()
+    if not t:
+        return url, {}
+    if len(t) < 60 and "." not in t:
+        sep = "&" if "?" in url else "?"
+        return f"{url}{sep}api_key={urllib.parse.quote(t)}", {"Accept": "application/json"}
+    return url, {"Authorization": f"Bearer {t}", "Accept": "application/json"}
+
+
+def search_tmdb_movie_candidates(queries, cfg, limit=6):
+    token = (cfg.get("TMDB_TOKEN", "") or cfg.get("TMDB_API_KEY", "")).strip()
+    if not token:
+        return []
+    seen = {}
+    for q in queries:
+        q = (q or "").strip()
+        if not q or is_generic_name(q):
+            continue
+        ym = re.search(r"\((\d{4})\)", q)
+        yr = ym.group(1) if ym else None
+        clean_q = re.sub(r"\s*\(\d{4}\)", "", q).strip()
+        u = f"{TMDB_BASE}search/movie?query={urllib.parse.quote(clean_q)}&include_adult=false"
+        if yr:
+            u += f"&year={yr}"
+        try:
+            u_auth, hdrs = _tmdb_auth(u, token)
+            res = _http_get_json(u_auth, hdrs).get("results", [])
+            for r in res[:4]:
+                mid = r.get("id")
+                if mid and mid not in seen:
+                    seen[mid] = r
+        except Exception:
+            pass
+    cands = []
+    for mid, r in list(seen.items())[:limit]:
+        rt = None
+        countries = r.get("origin_country") or []
+        try:
+            du, dh = _tmdb_auth(f"{TMDB_BASE}movie/{mid}", token)
+            det = _http_get_json(du, dh)
+            rt = int(det.get("runtime") or 0) or None
+            if not countries:
+                countries = [c.get("iso_3166_1") for c in (det.get("production_countries") or []) if c.get("iso_3166_1")]
+        except Exception:
+            pass
+        title = (r.get("title") or r.get("original_title") or "").strip()
+        ry = (r.get("release_date") or "")[:4]
+        cands.append({
+            "id": mid,
+            "title": title,
+            "year": ry,
+            "formatted": f"{title} ({ry})" if ry else title,
+            "runtime": rt,
+            "countries": countries,
+            "lang": r.get("original_language", ""),
+            "overview": (r.get("overview") or "")[:220],
+        })
+    return cands
+
+
+def ai_clean_movie_label(raw_label, cfg):
+    if cfg.get("AI_PROVIDER", "none") == "none":
+        return ""
+    from platform_utils import SYSTEM_DIR
+    obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
+    model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
+    if not (os.path.exists(obin) and model):
+        return ""
+    cleaned = re.sub(r"\[(?:tv|movie)\]|_AI_HOLD", " ", raw_label, flags=re.I)
+    cleaned = re.sub(r"[-_\s]*[A-Z]\d+_t\d+", " ", cleaned, flags=re.I)
+    cleaned = re.sub(r"[_-]+", " ", cleaned).strip()
+    prompt = (
+        "Extract the single clean official movie title from this DVD disc/file label. "
+        "Expand franchise abbreviations (e.g. 'star wars episode 3' -> 'Star Wars: Episode III - Revenge of the Sith', "
+        "'THE_SOCIAL_NETWORK Social Network, The' -> 'The Social Network'). "
+        f"Reply ONLY with the movie title, nothing else. Label: '{cleaned}'"
+    )
+    try:
+        res = subprocess.run([obin, "run", model, prompt], capture_output=True, text=True, timeout=30)
+        ans = (res.stdout or "").strip().splitlines()[0] if (res.stdout or "").strip() else ""
+        ans = ans.strip(chr(34) + chr(39)).strip()
+        if ans and len(re.sub(r"[^A-Za-z0-9]", "", ans)) >= 2 and len(ans) < 90:
+            return ans
+    except Exception:
+        pass
+    return ""
+
+
+def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
+    if not cands:
+        return None, ""
+    viable = []
+    for c in cands:
+        rt = c.get("runtime")
+        if actual_mins < 45 or rt is None or (-12.0 <= (actual_mins - rt) <= 38.0):
+            viable.append(c)
+    if not viable:
+        return None, ""
+
+    def _score(c):
+        sc = 0
+        if "US" in (c.get("countries") or []) or c.get("lang") == "en":
+            sc += 30
+        rt = c.get("runtime")
+        if rt and actual_mins >= 45:
+            diff = actual_mins - rt
+            if abs(diff) <= 12:
+                sc += 25
+            elif 12 < diff <= 38:
+                sc += 15
+        t_low = c["title"].lower()
+        for q in (ai_title, raw_label):
+            ql = re.sub(r"[^a-z0-9 ]", " ", (q or "").lower()).strip()
+            if ql and (ql in t_low or t_low in ql):
+                sc += 25
+        return sc
+
+    viable.sort(key=_score, reverse=True)
+    if len(viable) == 1 or cfg.get("AI_PROVIDER", "none") == "none":
+        best = viable[0]
+        if _score(best) >= 35:
+            rt_s = f"rt={best['runtime']}m~{actual_mins:.0f}m" if best.get("runtime") else "rt=n/a"
+            return best["formatted"], f"TMDB({','.join(best.get('countries') or ['?'])}, {rt_s})"
+        return None, ""
+
+    from platform_utils import SYSTEM_DIR
+    obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
+    model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
+    if os.path.exists(obin) and model:
+        nl = chr(10)
+        lines = []
+        for idx, c in enumerate(viable, 1):
+            ctry = ",".join(c.get("countries") or ["?"])
+            rts = f"{c['runtime']}m" if c.get("runtime") else "unknown"
+            lines.append(f"{idx}. {c['formatted']} | Origin:{ctry} | Runtime:{rts} | Plot:{c['overview']}")
+        prompt = (
+            f"Disc label: '{raw_label}' | Cleaned title: '{ai_title}' | Actual disc runtime: {actual_mins:.0f} mins.{nl}"
+            "Pick the best matching TMDB movie number below. Prefer US/English releases over foreign titles, "
+            "and allow up to +35 mins longer runtime for Extended/Director's Editions. Reply ONLY with the number (1-6) or 0 if none fit:" + nl
+            + nl.join(lines)
+        )
+        try:
+            res = subprocess.run([obin, "run", model, prompt], capture_output=True, text=True, timeout=30)
+            m = re.search(r"\b([0-6])\b", (res.stdout or "").strip())
+            if m:
+                pick = int(m.group(1))
+                if pick == 0:
+                    return None, ""
+                if 1 <= pick <= len(viable):
+                    best = viable[pick - 1]
+                    rt_s = f"rt={best['runtime']}m~{actual_mins:.0f}m" if best.get("runtime") else "rt=n/a"
+                    return best["formatted"], f"TMDB+AI({','.join(best.get('countries') or ['?'])}, {rt_s})"
+        except Exception:
+            pass
+    best = viable[0]
+    if _score(best) >= 40:
+        rt_s = f"rt={best['runtime']}m~{actual_mins:.0f}m" if best.get("runtime") else "rt=n/a"
+        return best["formatted"], f"TMDB({','.join(best.get('countries') or ['?'])}, {rt_s})"
+    return None, ""
