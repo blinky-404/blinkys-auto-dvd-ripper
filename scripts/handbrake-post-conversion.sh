@@ -14,8 +14,8 @@ if [ "$CONVERSION_STATUS" = "0" ] && [ -n "$OUTPUT_FILE" ] && [ -s "$OUTPUT_FILE
     *)
       OUT_DIR=$(dirname "$OUTPUT_FILE")
       OUT_BASE=$(basename "$OUTPUT_FILE")
-      NORM_PD=$(printf "%s" "$PARENT_DIR" | sed -E 's/^the[_ ]+//I' | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
-      NORM_OB=$(printf "%s" "$OUT_BASE" | sed -E 's/^the[_ ]+//I' | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
+      NORM_PD=$(printf "%s" "$PARENT_DIR" | sed -E 's/^[_ ]+//; s/^the[_ ]+//I; s/_?(#[0-9a-f]{3,6}|cd[0-9]{2,4})$//I' | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
+      NORM_OB=$(printf "%s" "$OUT_BASE" | sed -E 's/^[_ ]+//; s/^the[_ ]+//I; s/_?(#[0-9a-f]{3,6}|cd[0-9]{2,4})$//I' | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
       case "$NORM_OB" in
         "$NORM_PD"*) ;;
         *)

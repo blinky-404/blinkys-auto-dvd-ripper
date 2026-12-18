@@ -316,7 +316,8 @@ def search_tmdb_movie_candidates(queries, cfg, limit=6):
         try:
             u_auth, hdrs = _tmdb_auth(u, token)
             res = _http_get_json(u_auth, hdrs).get("results", [])
-            for r in res[:4]:
+            res.sort(key=lambda x: (x.get("vote_count") or 0, x.get("popularity") or 0), reverse=True)
+            for r in res[:10]:
                 mid = r.get("id")
                 if mid and mid not in seen:
                     seen[mid] = r
@@ -344,7 +345,7 @@ def search_tmdb_movie_candidates(queries, cfg, limit=6):
             "runtime": rt,
             "countries": countries,
             "lang": r.get("original_language", ""),
-            "overview": (r.get("overview") or "")[:220],
+            "vote_count": int(r.get("vote_count") or 0), "overview": (r.get("overview") or "")[:220],
         })
     return cands
 
@@ -447,7 +448,7 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
         if not _label_fits_title(raw_label, c.get('title', '')):
             continue
         rt = c.get("runtime")
-        if actual_mins < 45 or rt is None or (-12.0 <= (actual_mins - rt) <= 38.0):
+        if actual_mins < 45 or rt is None or (-10.0 <= (actual_mins - rt) <= 25.0):
             viable.append(c)
     if not viable:
         return None, ""
@@ -456,12 +457,16 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
         sc = 0
         if "US" in (c.get("countries") or []) or c.get("lang") == "en":
             sc += 30
+        if (c.get("vote_count") or 0) >= 100:
+            sc += 25
+        elif (c.get("vote_count") or 0) == 0:
+            sc -= 20
         rt = c.get("runtime")
         if rt and actual_mins >= 45:
             diff = actual_mins - rt
             if abs(diff) <= 12:
                 sc += 25
-            elif 12 < diff <= 38:
+            elif 12 < diff <= 25:
                 sc += 15
         t_low = c["title"].lower()
         for q in (ai_title, raw_label):
