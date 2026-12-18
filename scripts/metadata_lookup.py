@@ -410,23 +410,42 @@ def ai_clean_movie_label(raw_label, cfg):
     cleaned = re.sub(r"[-_\s]*[A-Z]\d+_t\d+", " ", cleaned, flags=re.I)
     cleaned = re.sub(r"[_-]+", " ", cleaned).strip()
     prompt = (
-        "Extract the single clean official movie title from this DVD disc/file label. "
-        "Expand franchise abbreviations (e.g. 'star wars episode 3' -> 'Star Wars: Episode III - Revenge of the Sith', "
-        "'THE_SOCIAL_NETWORK Social Network, The' -> 'The Social Network'). "
-        f"Reply ONLY with the movie title, nothing else. Label: '{cleaned}'"
+        "Extract the clean official movie title ONLY if it is clearly recognizable from this DVD disc label. "
+        "If the label is a cryptic studio code, serial number, or unreadable gibberish, reply ONLY with UNKNOWN. "
+        f"Reply ONLY with the movie title or UNKNOWN. Label: '{cleaned}'"
     )
     raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=90)
     ans = raw_ans.splitlines()[0] if raw_ans else ""
     ans = ans.strip(chr(34) + chr(39)).strip()
-    if ans and len(re.sub(r"[^A-Za-z0-9]", "", ans)) >= 2 and len(ans) < 90:
+    if ans and ans.upper() != "UNKNOWN" and len(re.sub(r"[^A-Za-z0-9]", "", ans)) >= 2 and len(ans) < 90:
         return ans
     return ""
+
+def _label_fits_title(raw_label, title):
+    lbl = re.sub(r"\[(?:tv|movie)\]|_AI_HOLD", " ", raw_label or "", flags=re.I)
+    lbl = re.sub(r"[-_\s]*[A-Z]\d+_t\d+", " ", lbl, flags=re.I)
+    lbl = re.sub(r"[_\s]*#[0-9A-Fa-f]{3,6}$", "", lbl).strip()
+    a_lbl = re.sub(r"[^a-z0-9]", "", lbl.lower())
+    a_tit = re.sub(r"[^a-z0-9]", "", (title or "").lower())
+    if not a_lbl or not a_tit:
+        return False
+    it = iter(a_tit)
+    if len(a_lbl) >= 4 and all(ch in it for ch in a_lbl):
+        return True
+    stop = {"the", "a", "an", "of", "and", "in", "to", "for", "on", "at", "dvd", "disc", "disk", "video", "movie", "feature", "main"}
+    toks = [t for t in re.findall(r"[a-z0-9]{2,}", lbl.lower()) if t not in stop]
+    if not toks:
+        return False
+    hits = sum(1 for t in toks if t in a_tit or (t.isdigit() and len(t) == 1))
+    return (hits / len(toks)) >= 0.6
 
 def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
     if not cands:
         return None, ""
     viable = []
     for c in cands:
+        if not _label_fits_title(raw_label, c.get('title', '')):
+            continue
         rt = c.get("runtime")
         if actual_mins < 45 or rt is None or (-12.0 <= (actual_mins - rt) <= 38.0):
             viable.append(c)
