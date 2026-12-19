@@ -97,5 +97,5 @@ def resolve_title_consensus(fpath, fname, info, query, cfg):
 
     summary = "; ".join(f"{k}:[{','.join(v)}]" for k, v in votes.items()) or "no votes"
     log(f"   -> 2-of-4 NOT MET ({summary}); routing to finished/ with (Unmatched) tag.")
-    fallback = re.sub(r'[\\/:*?"<>|]', "", (query or clean_stem)).strip() or "Unknown_Disc"
+    fallback = re.sub(r"\s*_?AI[_\s]+HOLD\b", "", re.sub(r'[\\/:*?"<>|]', "", (query or clean_stem)), flags=re.I).strip() or "Unknown_Disc"
     return f"{fallback} (Unmatched)", True, False, (tmp_snap if has_snap else None)

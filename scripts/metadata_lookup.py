@@ -20,7 +20,7 @@ GENERIC_DISC_NAMES = {
 
 
 def clean_disc_name(filename):
-    base = re.sub(r"\[(?:tv|movie)\]\s*", "", os.path.splitext(filename)[0], flags=re.I)
+    base = re.sub(r"(?:\[(?:tv|movie)\]|_AI_HOLD)\s*", "", os.path.splitext(filename)[0], flags=re.I)
     base = re.sub(r"[-_](title|t)\d+$", "", base, flags=re.I)
     base = re.sub(r"^[A-Z]\d+_", "", base)
     base = re.sub(r"[-_][a-zA-Z0-9]{6}$", "", base)
@@ -433,7 +433,7 @@ def _label_fits_title(raw_label, title):
     it = iter(a_tit)
     if len(a_lbl) >= 4 and all(ch in it for ch in a_lbl):
         return True
-    stop = {"the", "a", "an", "of", "and", "in", "to", "for", "on", "at", "dvd", "disc", "disk", "video", "movie", "feature", "main"}
+    stop = {"the", "a", "an", "of", "and", "in", "to", "for", "on", "at", "dvd", "disc", "disk", "video", "movie", "feature", "main", "ws", "fs", "ac", "ac3", "dts", "vanilla", "se", "ce", "unrated", "dc", "extended", "edition", "widescreen", "fullscreen"}
     toks = [t for t in re.findall(r"[a-z0-9]{2,}", lbl.lower()) if t not in stop]
     if not toks:
         return False
@@ -445,7 +445,7 @@ def ai_pick_best_tmdb_candidate(raw_label, ai_title, actual_mins, cands, cfg):
         return None, ""
     viable = []
     for c in cands:
-        if not _label_fits_title(raw_label, c.get('title', '')):
+        if not (_label_fits_title(raw_label, c.get('title', '')) or (ai_title and _label_fits_title(ai_title, c.get('title', '')))):
             continue
         rt = c.get("runtime")
         if actual_mins < 45 or rt is None or (-10.0 <= (actual_mins - rt) <= 25.0):
