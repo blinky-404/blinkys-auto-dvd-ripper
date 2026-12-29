@@ -9,6 +9,7 @@ nav button { background: transparent; border: none; color: #cbd5e1; text-align: 
 nav button:hover, nav button.active { background: #1e293b; color: #38bdf8; font-weight: 600; }
 main { flex: 1; overflow-y: auto; padding: 24px; }
 .hidden { display: none !important; }
+.hidden iframe { pointer-events: none !important; }
 main section > div { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
 #warn-nodrive { background: #451a03; border: 1px solid #f59e0b; color: #fde68a; }
 #warn-usb { background: #450a0a; border: 1px solid #ef4444; color: #fecaca; }

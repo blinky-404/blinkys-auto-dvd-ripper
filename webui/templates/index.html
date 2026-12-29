@@ -366,7 +366,8 @@
     function tab(id, btn) {
       document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      if (document.activeElement && document.activeElement.tagName === 'IFRAME') document.activeElement.blur();
+      document.querySelectorAll('main section[id^="sec-"]').forEach(s => s.classList.add('hidden'));
       const sec = document.getElementById('sec-'+id);
       if (sec) {
         sec.classList.remove('hidden');
