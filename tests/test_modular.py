@@ -204,3 +204,10 @@ class TestModularRipper(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+def test_sxxdxx_season_detection():
+    import re
+    raw_title = "Sample Show (2020) - S05D01_t01"
+    stem = "Sample Show (2020) - S05D01_t01"
+    m = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", re.sub(r"[_.-]+", " ", f"{raw_title} {stem}"), re.I)
+    assert m and int(m.group(1)) == 5

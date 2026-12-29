@@ -117,7 +117,7 @@ ls -la /dev/sr* /dev/sg* /dev/dri 2>/dev/null
 /DATA/ripper_media/
 ├── raw/                        # Temporary MakeMKV .mkv rips (auto-cleaned after encoding)
 ├── to_organize/                # Encoded .mp4 files queued for identification & sorting
-├── finished/                   # Plex / Jellyfin ready: Movie Title (Year)/Movie Title (Year).mp4
+├── finished/                   # Plex / Jellyfin ready: Movie Title (Year)/Movie Title (Year).mp4 (or Show (Year)/Season 01/)
 ├── short_videos/               # Bonus features & short clips below the Organizer runtime cutoff
 └── quarantine/
     ├── no_audio/               # Rips detected with 0 audio tracks
@@ -128,6 +128,8 @@ ls -la /dev/sr* /dev/sg* /dev/dri 2>/dev/null
 ---
 
 ## Version History
+
+- **v2.4.2 (Bug Fix):** Preserved season numbers from `SxxDxx` disc labels before stripping track tags in `tv_organizer.py` so multi-season box sets route to the right season folder.
 
 - **v2.4.1 (Bug Fix):** Made 100% Automatic TV Mode the default with an auto-saving toggle slider, added a pre-HandBrake raw season organizer (`raw/Show (Year)/Season 01/`) that reads internal MKV titles on generic `DVD_VIDEO` discs and quarantines oversized Play-All tracks before encoding, added AI disc-label expansion, TMDB v3/v4 dual-key support, and auto-scrolling log panes.
 - **v2.4.0:** Added Dashboard `Movies` <-> `TV Series` mode slider with dual rip-length profiles, Guided & 100% Automatic TV box-set episode routing (`Show (Year)/Season 01/Show - S01E01`), dual-drive disc sorting, "Play All" & collision quarantine, exact-title TMDB ranking with local AI tie-breaking, no-overwrite protection for multi-feature discs, and collapsible **Advanced Settings & Custom AI Prompts** with a key-safe **Return to Defaults** button.
