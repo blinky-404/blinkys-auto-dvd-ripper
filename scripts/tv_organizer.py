@@ -289,7 +289,7 @@ def route_tv_batch(items, cfg):
             raw_title = resolve_source_title(fpath, fname)
             base_lbl = re.sub(r"(?<=[A-Za-z0-9])-[A-Za-z0-9]{6}(?=\s|-|_|$)", "", re.sub(r"\s*-\s*(?:[A-Z]\d+_t\d+|S\d+(?:D\d+|E\d+)).*$", "", raw_title, flags=re.I)).strip()
             clean_lbl = re.sub(r"[_.-]+", " ", base_lbl).strip()
-            m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
+            m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", re.sub(r"[_.-]+", " ", f"{raw_title} {stem}"), re.I)
             exp_s, exp_e = parse_explicit_sxxexx(stem)
             det_s = exp_s or (int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else 1)
             stripped = re.sub(r"\b(SEASON|DISC|DISK|DVD|VOLUME|VOL|PART|PT)\s*\d{1,2}\b|\bS\d{1,2}(?:E\d{1,3}|D\d{1,2})?\b", " ", clean_lbl, flags=re.I)
