@@ -281,9 +281,11 @@
       const secBox = document.getElementById('dynamic-tab-sections');
       if (!navBox || !secBox) return;
       const activeId = document.querySelector('nav button.active')?.dataset?.tab || 'dash';
+      const enabledTabs = customTabs.filter(t => t.enabled !== false);
+      const validSecIds = new Set(enabledTabs.filter(t => t.mode !== 'external').map(t => 'sec-' + t.id));
+      Array.from(secBox.children).forEach(el => { if (!validSecIds.has(el.id)) el.remove(); });
       navBox.innerHTML = '';
-      secBox.innerHTML = '';
-      customTabs.filter(t => t.enabled !== false).forEach(t => {
+      enabledTabs.forEach(t => {
         const resolved = resolveTabUrl(t.url);
         const btn = document.createElement('button');
         btn.dataset.tab = t.id;
@@ -296,11 +298,22 @@
         navBox.appendChild(btn);
 
         if (t.mode !== 'external') {
-          const sec = document.createElement('section');
-          sec.id = 'sec-' + t.id;
-          sec.className = 'hidden';
-          sec.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span>${t.label.replace(/</g,'&lt;')} <span style="font-size:11px;color:#64748b;">(If blank, this app blocks embedding — use Open Fullscreen or switch to New Tab in Setup)</span></span><div style="display:flex;gap:12px;"><a href="#" onclick="const f=document.getElementById('if-${t.id}');if(f)f.src=f.dataset.src;return false;" style="color:#94a3b8;font-size:12px;text-decoration:none;">Reload ↻</a><a id="lnk-${t.id}" href="${resolved}" target="_blank" style="color:#38bdf8;font-size:12px;">Open Fullscreen ↗</a></div></div><iframe id="if-${t.id}" data-src="${resolved}"></iframe>`;
-          secBox.appendChild(sec);
+          let sec = document.getElementById('sec-' + t.id);
+          if (!sec) {
+            sec = document.createElement('section');
+            sec.id = 'sec-' + t.id;
+            if (activeId !== t.id) sec.className = 'hidden';
+            sec.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="tab-title"></span><div style="display:flex;gap:12px;"><a href="#" class="tab-reload" style="color:#94a3b8;font-size:12px;text-decoration:none;">Reload ↻</a><a class="tab-ext" target="_blank" style="color:#38bdf8;font-size:12px;">Open Fullscreen ↗</a></div></div><iframe id="if-${t.id}"></iframe>`;
+            secBox.appendChild(sec);
+          }
+          sec.querySelector('.tab-title').innerHTML = `${t.label.replace(/</g,'&lt;')} <span style="font-size:11px;color:#64748b;">(If blank, use Open Fullscreen or switch to New Tab in Setup)</span>`;
+          const ifr = sec.querySelector('iframe');
+          ifr.dataset.src = resolved;
+          if (ifr.src && ifr.src !== resolved) ifr.src = resolved;
+          sec.querySelector('.tab-reload').onclick = (e) => { e.preventDefault(); ifr.src = resolved; };
+          const ext = sec.querySelector('.tab-ext');
+          ext.id = 'lnk-' + t.id;
+          ext.href = resolved;
         }
       });
     }
@@ -358,10 +371,12 @@
       if (sec) {
         sec.classList.remove('hidden');
         const ifr = sec.querySelector('iframe');
-        if (ifr && !ifr.src && ifr.dataset.src) ifr.src = ifr.dataset.src;
+        if (ifr && !ifr.src && ifr.dataset.src) {
+          requestAnimationFrame(() => { ifr.src = ifr.dataset.src; });
+        }
       }
       if (id === 'logs') loadLogs();
-      if (id === 'setup') { loadSetup(); loadTabs(); }
+      if (id === 'setup') { loadSetup(); if (!customTabs.length) loadTabs(); }
       if (id === 'player') loadMedia();
     }
     async function poll() {
