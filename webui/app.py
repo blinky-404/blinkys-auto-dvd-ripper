@@ -1,5 +1,5 @@
 # ==============================================================================
-# Blinky's Auto DVD Ripper v2.4.1 — Modular FastAPI Control Center Router
+# Blinky's Auto DVD Ripper v2.5.0 — Modular FastAPI Control Center Router
 # ==============================================================================
 import os
 import json
@@ -241,6 +241,67 @@ def trigger_organize():
 
     threading.Thread(target=_do_org, daemon=True).start()
     return {"ok": True}
+
+
+
+TABS_FILE = os.path.join(SYSTEM_DIR, "config", "custom_tabs.json")
+
+DEFAULT_TABS = [
+    {"id": "mkv", "label": "MakeMKV", "url": "http://{host}:" + os.environ.get("MAKEMKV_PORT", "5800"), "mode": "embed", "enabled": True, "system": True},
+    {"id": "hb", "label": "HandBrake", "url": "http://{host}:" + os.environ.get("HANDBRAKE_PORT", "5801"), "mode": "embed", "enabled": True, "system": True},
+    {"id": "files", "label": "File Manager", "url": "http://{host}:" + os.environ.get("FILEBROWSER_PORT", "8091"), "mode": "embed", "enabled": True, "system": True},
+]
+
+def _read_tabs():
+    if os.path.exists(TABS_FILE):
+        try:
+            data = json.load(open(TABS_FILE, encoding="utf-8"))
+            if isinstance(data, list) and data:
+                return data
+        except Exception:
+            pass
+    return [dict(t) for t in DEFAULT_TABS]
+
+def _write_tabs(tabs):
+    os.makedirs(os.path.dirname(TABS_FILE), exist_ok=True)
+    with open(TABS_FILE, "w", encoding="utf-8") as f:
+        json.dump(tabs, f, indent=2)
+
+@app.get("/api/tabs")
+def get_tabs():
+    return _read_tabs()
+
+@app.post("/api/tabs")
+async def save_tabs(request: Request):
+    items = await request.json()
+    if not isinstance(items, list):
+        return JSONResponse({"ok": False, "error": "Invalid payload"}, status_code=400)
+    cleaned = []
+    seen_ids = set()
+    for idx, t in enumerate(items):
+        if not isinstance(t, dict):
+            continue
+        tid = "".join(c for c in str(t.get("id") or f"tab_{idx}") if c.isalnum() or c in ("_", "-"))[:32] or f"tab_{idx}"
+        if tid in seen_ids:
+            tid = f"{tid}_{idx}"
+        seen_ids.add(tid)
+        lbl = str(t.get("label") or "Custom Tab").strip()[:36]
+        url = str(t.get("url") or "").strip()
+        if url and not (url.startswith("http://") or url.startswith("https://") or url.startswith(":")):
+            url = "http://{host}" + (url if url.startswith("/") else "/" + url)
+        if url.startswith(":"):
+            url = "http://{host}" + url
+        mode = "external" if str(t.get("mode", "embed")).lower() == "external" else "embed"
+        cleaned.append({
+            "id": tid,
+            "label": lbl or "Custom Tab",
+            "url": url,
+            "mode": mode,
+            "enabled": bool(t.get("enabled", True)),
+            "system": bool(t.get("system", False)),
+        })
+    _write_tabs(cleaned)
+    return {"ok": True, "tabs": cleaned}
 
 
 @app.get("/api/config")

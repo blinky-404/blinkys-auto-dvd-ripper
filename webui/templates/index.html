@@ -8,16 +8,14 @@
 </head>
 <body>
   <aside>
-    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.4.1</p></div>
-    <nav>
-      <button class="active" onclick="tab('dash',this)">Dashboard</button>
-      <button onclick="tab('mkv',this)">MakeMKV</button>
-      <button onclick="tab('hb',this)">HandBrake</button>
-      <button onclick="tab('files',this)">File Manager</button>
-      <button onclick="tab('player',this)">Media Test Player</button>
-      <button onclick="tab('logs',this)">Logs & Reports</button>
-      <button onclick="tab('setup',this)">Setup & Toggles</button>
-      <button onclick="tab('guide',this)">Guide & How-To</button>
+    <div><h1>Blinky's Auto DVD Ripper</h1><p>v2.5.0</p></div>
+    <nav id="main-nav">
+      <button data-tab="dash" class="active" onclick="tab('dash',this)">Dashboard</button>
+      <div id="dynamic-nav-tabs" style="display:flex;flex-direction:column;gap:4px;"></div>
+      <button data-tab="player" onclick="tab('player',this)">Media Test Player</button>
+      <button data-tab="logs" onclick="tab('logs',this)">Logs & Reports</button>
+      <button data-tab="setup" onclick="tab('setup',this)">Setup & Toggles</button>
+      <button data-tab="guide" onclick="tab('guide',this)">Guide & How-To</button>
     </nav>
   </aside>
   <main>
@@ -95,9 +93,7 @@
       </div>
     </section>
     
-<section id="sec-mkv" class="hidden"><div style="display:flex;justify-content:space-between;"><span>MakeMKV Web GUI</span><a id="lnk-mkv" target="_blank" style="color:#38bdf8;font-size:12px;">Open Fullscreen ↗</a></div><iframe id="if-mkv" data-port="5800"></iframe></section>
-    <section id="sec-hb" class="hidden"><div style="display:flex;justify-content:space-between;"><span>HandBrake Web GUI</span><a id="lnk-hb" target="_blank" style="color:#38bdf8;font-size:12px;">Open Fullscreen ↗</a></div><iframe id="if-hb" data-port="5801"></iframe></section>
-    <section id="sec-files" class="hidden"><div style="display:flex;justify-content:space-between;"><span>File Manager</span><a id="lnk-files" target="_blank" style="color:#38bdf8;font-size:12px;">Open Fullscreen ↗</a></div><iframe id="if-files" data-port="8091"></iframe></section>
+<div id="dynamic-tab-sections"></div>
     <section id="sec-player" class="hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="font-size:16px;color:#38bdf8;">Universal Media Test Player (.MKV & .MP4)</h2><button onclick="loadMedia()">Refresh List</button></div>
       <div style="background:#000;text-align:center;"><video id="vid-player" controls style="width:100%;max-height:380px;"></video><div id="vid-label" style="font-size:12px;color:#94a3b8;margin-top:6px;">Click any .mkv or .mp4 below to stream in browser.</div></div>
@@ -158,6 +154,28 @@
           <label id="lbl-max-drives">Max Simultaneous Drives <span style="font-size:10px;color:#94a3b8;">(Simultaneous mode only)</span><input type="number" id="cfg-MAX_CONCURRENT_DRIVES" min="1" max="8" style="width:100%;"></label>
         </div>
       </div>
+        
+        <div style="margin-top:14px;background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <div>
+              <span style="font-weight:700;color:#38bdf8;font-size:13px;">Custom Embedded Tabs &amp; Shortcuts</span>
+              <div style="font-size:11px;color:#94a3b8;">Embed external web UIs inside the sidebar or launch them in a new tab. Use <code>{host}</code> to auto-match your server IP.</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button type="button" onclick="addTabPreset('CasaOS','http://{host}:80','external')" style="background:#1e293b;font-size:11px;padding:5px 9px;">+ CasaOS</button>
+              <button type="button" onclick="addTabPreset('RustyFile','http://{host}:8092','embed')" style="background:#1e293b;font-size:11px;padding:5px 9px;">+ RustyFile (:8092)</button>
+              <button type="button" onclick="addTabPreset('Jellyfin','http://{host}:8096','embed')" style="background:#1e293b;font-size:11px;padding:5px 9px;">+ Jellyfin</button>
+              <button type="button" onclick="addTabPreset('Plex','http://{host}:32400/web','external')" style="background:#1e293b;font-size:11px;padding:5px 9px;">+ Plex</button>
+              <button type="button" onclick="addTabPreset('Portainer','http://{host}:9000','embed')" style="background:#1e293b;font-size:11px;padding:5px 9px;">+ Portainer</button>
+            </div>
+          </div>
+          <div id="custom-tabs-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="addBlankTab()" style="background:#2563eb;font-size:12px;padding:7px 12px;">+ Add Custom Tab</button>
+            <button type="button" onclick="saveTabs()" style="background:#059669;font-size:12px;padding:7px 14px;font-weight:700;">Save Tabs</button>
+          </div>
+        </div>
+
         <div style="margin-top:14px;background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:14px 16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-weight:700;color:#38bdf8;font-size:13px;">Advanced Settings &amp; Custom AI Prompts</span>
@@ -253,14 +271,97 @@
   </main>
   <script>
     const h = window.location.hostname;
-    ['mkv','hb','files'].forEach(k => { const f = document.getElementById('if-'+k), a = document.getElementById('lnk-'+k); const u = window.location.protocol + '//' + h + ':' + f.dataset.port; if (f) f.src = u; if (a) a.href = u; });
+    let customTabs = [];
+    function resolveTabUrl(raw) {
+      const u = String(raw || '').replace(/\{host\}/g, h);
+      return u.startsWith(':') ? (window.location.protocol + '//' + h + u) : u;
+    }
+    function renderDynamicTabs() {
+      const navBox = document.getElementById('dynamic-nav-tabs');
+      const secBox = document.getElementById('dynamic-tab-sections');
+      if (!navBox || !secBox) return;
+      const activeId = document.querySelector('nav button.active')?.dataset?.tab || 'dash';
+      navBox.innerHTML = '';
+      secBox.innerHTML = '';
+      customTabs.filter(t => t.enabled !== false).forEach(t => {
+        const resolved = resolveTabUrl(t.url);
+        const btn = document.createElement('button');
+        btn.dataset.tab = t.id;
+        btn.textContent = t.label + (t.mode === 'external' ? ' ↗' : '');
+        if (activeId === t.id) btn.classList.add('active');
+        btn.onclick = () => {
+          if (t.mode === 'external') { window.open(resolved, '_blank', 'noopener'); return; }
+          tab(t.id, btn);
+        };
+        navBox.appendChild(btn);
+
+        if (t.mode !== 'external') {
+          const sec = document.createElement('section');
+          sec.id = 'sec-' + t.id;
+          sec.className = 'hidden';
+          sec.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span>${t.label.replace(/</g,'&lt;')} <span style="font-size:11px;color:#64748b;">(If blank, this app blocks embedding — use Open Fullscreen or switch to New Tab in Setup)</span></span><div style="display:flex;gap:12px;"><a href="#" onclick="const f=document.getElementById('if-${t.id}');if(f)f.src=f.dataset.src;return false;" style="color:#94a3b8;font-size:12px;text-decoration:none;">Reload ↻</a><a id="lnk-${t.id}" href="${resolved}" target="_blank" style="color:#38bdf8;font-size:12px;">Open Fullscreen ↗</a></div></div><iframe id="if-${t.id}" data-src="${resolved}"></iframe>`;
+          secBox.appendChild(sec);
+        }
+      });
+    }
+    function renderTabsEditor() {
+      const list = document.getElementById('custom-tabs-list');
+      if (!list) return;
+      list.innerHTML = customTabs.map((t, idx) => `
+        <div style="display:grid;grid-template-columns:auto 1.2fr 2fr auto auto auto;gap:8px;align-items:center;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;">
+          <input type="checkbox" ${t.enabled !== false ? 'checked' : ''} onchange="customTabs[${idx}].enabled=this.checked" title="Show/Hide Tab">
+          <input type="text" value="${(t.label||'').replace(/"/g,'&quot;')}" oninput="customTabs[${idx}].label=this.value" placeholder="Tab Name">
+          <input type="text" value="${(t.url||'').replace(/"/g,'&quot;')}" oninput="customTabs[${idx}].url=this.value" placeholder="http://{host}:8092">
+          <select onchange="customTabs[${idx}].mode=this.value">
+            <option value="embed" ${t.mode !== 'external' ? 'selected' : ''}>Embed Tab</option>
+            <option value="external" ${t.mode === 'external' ? 'selected' : ''}>New Tab ↗</option>
+          </select>
+          <div style="display:flex;gap:4px;">
+            <button type="button" onclick="moveTab(${idx},-1)" style="background:#1e293b;padding:5px 8px;margin:0;" title="Move Up">↑</button>
+            <button type="button" onclick="moveTab(${idx},1)" style="background:#1e293b;padding:5px 8px;margin:0;" title="Move Down">↓</button>
+          </div>
+          ${t.system ? '<span style="font-size:10px;color:#64748b;padding:0 6px;">Built-in</span>' : `<button type="button" onclick="removeTab(${idx})" style="background:#7f1d1d;padding:5px 9px;margin:0;">✕</button>`}
+        </div>
+      `).join('');
+    }
+    function moveTab(idx, dir) {
+      const ni = idx + dir;
+      if (ni < 0 || ni >= customTabs.length) return;
+      const tmp = customTabs[idx]; customTabs[idx] = customTabs[ni]; customTabs[ni] = tmp;
+      renderTabsEditor();
+    }
+    function removeTab(idx) { customTabs.splice(idx, 1); renderTabsEditor(); }
+    function addBlankTab() {
+      customTabs.push({id: 'custom_' + Date.now(), label: 'New App', url: 'http://{host}:', mode: 'embed', enabled: true, system: false});
+      renderTabsEditor();
+    }
+    function addTabPreset(label, url, mode) {
+      customTabs.push({id: label.toLowerCase().replace(/[^a-z0-9]/g,'') + '_' + Date.now().toString().slice(-4), label, url, mode, enabled: true, system: false});
+      renderTabsEditor();
+    }
+    async function loadTabs() {
+      try {
+        customTabs = await (await fetch('/api/tabs', {cache: 'no-store'})).json();
+        renderDynamicTabs();
+        renderTabsEditor();
+      } catch (e) {}
+    }
+    async function saveTabs() {
+      const r = await (await fetch('/api/tabs', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(customTabs)})).json();
+      if (r.ok) { customTabs = r.tabs; renderDynamicTabs(); renderTabsEditor(); alert('Custom tabs saved!'); }
+    }
     function tab(id, btn) {
       document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
-      document.getElementById('sec-'+id).classList.remove('hidden');
+      const sec = document.getElementById('sec-'+id);
+      if (sec) {
+        sec.classList.remove('hidden');
+        const ifr = sec.querySelector('iframe');
+        if (ifr && !ifr.src && ifr.dataset.src) ifr.src = ifr.dataset.src;
+      }
       if (id === 'logs') loadLogs();
-      if (id === 'setup') loadSetup();
+      if (id === 'setup') { loadSetup(); loadTabs(); }
       if (id === 'player') loadMedia();
     }
     async function poll() {
@@ -315,8 +416,8 @@
     const f = document.getElementById('if-files');
     const u = window.location.protocol + '//' +
       window.location.hostname + ':8091/files/' + sub + '/';
-    if (f) f.src = u;
-    tab('files', document.querySelectorAll('nav button').item(3));
+    if (f) { f.dataset.src = u; f.src = u; tab('files', document.querySelector('nav button[data-tab="files"]')); }
+    else { window.open(u, '_blank', 'noopener'); }
   }
   async function restartSvc(s) { await fetch('/api/restart/'+s, {method:'POST'}); poll(); }
     async function runOrg() {
@@ -555,6 +656,6 @@ async function handleUpdateClick() {
   }
 }
 
-window.addEventListener('DOMContentLoaded', loadSetup);
+window.addEventListener('DOMContentLoaded', () => { loadSetup(); loadTabs(); });
 </script>
 </body></html>

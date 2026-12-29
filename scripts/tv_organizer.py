@@ -50,6 +50,20 @@ def lookup_tmdb_tv_season(show_query, season_num, token):
             url = f"{TMDB_BASE}/search/tv?query={urllib.parse.quote(show_query)}&include_adult=false&language=en-US&page=1{k_q}"
             res = _tv_get_json(url, hdrs).get("results", [])
             if res:
+                q_norm = re.sub(r"[^a-z0-9 ]", "", show_query.lower()).strip()
+                def _tv_score(r):
+                    sc = float(r.get("popularity") or 0)
+                    nm = re.sub(r"[^a-z0-9 ]", "", (r.get("name") or "").lower()).strip()
+                    if nm == q_norm:
+                        sc += 250.0
+                    elif nm.startswith(q_norm):
+                        sc += 80.0
+                    if "US" in (r.get("origin_country") or []) or r.get("original_language") == "en":
+                        sc += 100.0
+                    if int(r.get("vote_count") or 0) >= 20:
+                        sc += 40.0
+                    return sc
+                res.sort(key=_tv_score, reverse=True)
                 best = res[0]
                 tv_id = best.get("id")
                 name = best.get("name") or show_query
@@ -161,7 +175,11 @@ def _scan_existing_episodes(season_dir):
     return taken
 
 def _match_episode_via_ai(fpath, dur_mins, ep_titles, cfg):
-    if not ep_titles or cfg.get("AI_PROVIDER", "none") == "none" or cfg.get("IDENT_MODE", "db_ai") == "db_only":
+    if not ep_titles or cfg.get("AI_PROVIDER", "none") == "none" or cfg.get("IDENTIFY_MODE", "db_then_ai") == "db_only":
+        return None
+    from platform_utils import current_cpu_pct
+    hb_busy = any("HandBrakeCLI" in open(f"/proc/{p}/comm").read() for p in os.listdir("/proc") if p.isdigit() and os.path.exists(f"/proc/{p}/comm"))
+    if current_cpu_pct() >= 55.0 or hb_busy:
         return None
     try:
         from ai_vision import identify_with_ai

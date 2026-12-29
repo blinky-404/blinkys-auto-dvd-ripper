@@ -20,22 +20,22 @@ def _ai_extract_tv_title(label, cfg):
     m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
     det_s = int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else None
     q = extract_search_query(re.sub(r"\b(SEASON|DISC|DISK|DVD|VOLUME|VOL)\s*\d{1,2}\b|\bS\d{1,2}(?:E\d{1,3}|D\d{1,2})?\b", " ", clean_lbl, flags=re.I)) or clean_lbl
-    if cfg.get("AI_PROVIDER", "none") != "none" and not is_generic_name(clean_lbl):
+    if cfg.get("AI_PROVIDER", "none") != "none" and cfg.get("IDENTIFY_MODE", "db_then_ai") != "db_only" and not is_generic_name(clean_lbl):
+        from metadata_lookup import _pick_text_ollama_model, _ollama_text_prompt
         obin = os.path.join(SYSTEM_DIR, "ollama/bin/ollama")
-        model = cfg.get("LOCAL_AI_MODEL", "gemma3:4b").strip()
-        if os.path.exists(obin) and model:
+        model = _pick_text_ollama_model(obin, cfg)
+        if os.path.exists(obin) and model and not any(v in model.lower() for v in ("moondream", "llava", "bakllava")):
+            custom_p = cfg.get("AI_PROMPT_LABEL_CLEANUP", "").strip()
             prompt = (
+                f"{custom_p} TV DVD label: '{clean_lbl}'" if custom_p else
                 "Identify the official TV series or franchise name from this DVD label. "
                 "Expand abbreviations (e.g. '3STOOGES SCN' -> 'The Three Stooges') and omit season, disc, volume, or studio tags. "
                 f"Reply ONLY with the official show name. Label: '{clean_lbl}'"
             )
-            try:
-                res = subprocess.run([obin, "run", model, prompt], capture_output=True, text=True, timeout=35)
-                ans = re.sub(r'^["\']+|["\']+$', "", (res.stdout or "").strip().splitlines()[0] if (res.stdout or "").strip() else "").strip()
-                if ans and len(re.sub(r"[^A-Za-z]", "", ans)) >= 2 and len(ans) < 80:
-                    q = ans
-            except Exception:
-                pass
+            raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=45)
+            ans = re.sub(r'^["\']+|["\']+$', "", raw_ans.splitlines()[0] if raw_ans else "").strip()
+            if ans and ans.upper() != "UNKNOWN" and len(re.sub(r"[^A-Za-z]", "", ans)) >= 2 and len(ans) < 80:
+                q = ans
     return (q or "").strip(), det_s
 
 def _detect_disc_num(label_text, season_raw_dir, season_fin_dir):
@@ -62,7 +62,7 @@ def stamp_raw_disc_modes(cfg=None):
         if not os.path.isdir(sub) or entry.startswith("."):
             continue
         mf = os.path.join(sub, ".disc_mode")
-        disc_mode = open(mf).read().strip().lower() if os.path.exists(mf) else default_mode
+        disc_mode = open(mf).read().strip().lower() if os.path.exists(mf) else mode
         if disc_mode != "tv":
             continue
         if any(os.path.isdir(os.path.join(sub, x)) for x in os.listdir(sub)):
