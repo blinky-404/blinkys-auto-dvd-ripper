@@ -153,10 +153,15 @@ def organize_raw_discs(cfg=None):
             trk = int(m_t.group(1)) if m_t else idx
             allow_double = (eff_rt > 0 and eff_rt * 1.50 <= dur <= eff_rt * 2.25 and std_ep_count < 3)
             if (eff_rt > 0 and dur > eff_rt * 1.35 and not allow_double) or dur > 110.0:
-                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
-                saved = _move_no_overwrite(src_f, q_dir, f"{show_label} - S{det_s:02d}D{disc_num:02d} - PlayAll_Review ({dur:.0f}m).mkv")
-                log_rename_event("RAW_TV_QUARANTINE", fn, f"quarantine/tv_review/{show_label}/{saved}", "Pre-HandBrake Play-All filter")
-                log(f"   -> Raw Pre-Filter: Quarantined oversized Play-All ({dur:.1f}m) before HandBrake: {saved}", max_lines)
+                if std_ep_count >= 2:
+                    os.remove(src_f)
+                    log_rename_event("RAW_TV_PLAYALL_DELETED", fn, "DELETED", f"Auto-deleted duplicate Play-All ({dur:.0f}m)")
+                    log(f"   -> Raw Pre-Filter: Auto-deleted duplicate Play-All ({dur:.1f}m): {fn}", max_lines)
+                else:
+                    q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
+                    saved = _move_no_overwrite(src_f, q_dir, f"{show_label} - S{det_s:02d}D{disc_num:02d} - PlayAll_Review ({dur:.0f}m).mkv")
+                    log_rename_event("RAW_TV_QUARANTINE", fn, f"quarantine/tv_review/{show_label}/{saved}", "Pre-HandBrake Play-All filter (no split episodes found)")
+                    log(f"   -> Raw Pre-Filter: Quarantined sole Play-All ({dur:.1f}m): {saved}", max_lines)
                 moved_any = True
                 continue
             out_mkv = f"{show_label} - S{det_s:02d}D{disc_num:02d}_t{trk:02d}.mkv"

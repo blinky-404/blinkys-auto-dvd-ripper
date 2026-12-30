@@ -243,10 +243,15 @@ def route_tv_batch(items, cfg):
             )
             allow_tv_double = (avg_rt > 0 and avg_rt * 1.50 <= dur <= avg_rt * 2.25 and same_disc_std < 3)
             if (avg_rt > 0 and dur > avg_rt * 1.35 and not allow_tv_double) or dur > 110.0:
-                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
-                saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
-                log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track")
-                log(f"   -> TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
+                if same_disc_std >= 2 or len(items) >= 3:
+                    os.remove(fpath)
+                    log_rename_event("TV_PLAYALL_DELETED", fname, "DELETED", f"Auto-deleted duplicate Play-All track ({dur:.0f}m)")
+                    log(f"   -> TV Play-All Auto-Deleted ({dur:.1f}m): {fname}", max_lines)
+                else:
+                    q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
+                    saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
+                    log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track (sole track)")
+                    log(f"   -> TV Quarantine (Sole Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
             if (avg_rt > 0 and dur < avg_rt * 0.65) or (avg_rt == 0 and dur < 12.0):
                 s_dir = os.path.join(MEDIA_DIR, "short_videos", show_label)
