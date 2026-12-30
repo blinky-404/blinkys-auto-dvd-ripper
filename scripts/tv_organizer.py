@@ -219,15 +219,19 @@ def route_tv_batch(items, cfg):
         fpath, fname, info = it["fpath"], it["fname"], it["info"]
         stem, ext = os.path.splitext(fname)
         dur = float(info.get("duration_mins") or 0.0)
-        if guided:
+        item_guided = guided
+        item_show_label = show_label
+        item_season_meta = season_meta
+        item_season_num = season_num
+        if item_guided:
             raw_lbl = resolve_source_title(fpath, fname)
-            mismatch = _check_disc_mismatch(raw_lbl, show_input, season_num, next_ep)
+            c_lbl = re.sub(r"[^a-z0-9]", "", raw_lbl.lower())
+            c_inp = re.sub(r"[^a-z0-9]", "", show_input.lower())
+            same_compact = c_lbl and c_inp and (c_inp in c_lbl or c_lbl in c_inp)
+            mismatch = None if same_compact else _check_disc_mismatch(raw_lbl, show_input, season_num, next_ep)
             if mismatch:
-                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
-                saved = _move_no_overwrite(fpath, q_dir, fname)
-                log_rename_event("TV_MISMATCH", fname, f"quarantine/tv_review/{show_label}/{saved}", mismatch)
-                log(f"   -> TV Mismatch Guard: {mismatch} -> quarantine/tv_review/{show_label}/{saved}", max_lines)
-                continue
+                log(f"   -> TV Hint Ignored ({mismatch}) — falling back to disc label auto-ID", max_lines)
+                item_guided = False
             durs = sorted(float(x["info"].get("duration_mins") or 0) for x in items if float(x["info"].get("duration_mins") or 0) >= 18.0)
             batch_med = durs[len(durs)//2] if durs else 0.0
             avg_rt = (season_meta["avg_runtime"] if (season_meta and season_meta["avg_runtime"] > 0) else batch_med)

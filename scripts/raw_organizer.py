@@ -15,7 +15,7 @@ def _makemkv_active():
         pass
     return False
 
-def _ai_extract_tv_title(label, cfg):
+def _ai_extract_tv_title(label, cfg, hint_show=""):
     clean_lbl = re.sub(r"[_.-]+", " ", str(label or "")).strip()
     m_s = re.search(r"(?:SEASON\s*|\bS)(\d{1,2})(?:\b|D\d|E\d|_)", clean_lbl, re.I)
     det_s = int(m_s.group(1)) if m_s and 1 <= int(m_s.group(1)) <= 99 else None
@@ -26,11 +26,15 @@ def _ai_extract_tv_title(label, cfg):
         model = _pick_text_ollama_model(obin, cfg)
         if os.path.exists(obin) and model and not any(v in model.lower() for v in ("moondream", "llava", "bakllava")):
             custom_p = cfg.get("AI_PROMPT_LABEL_CLEANUP", "").strip()
+            hint_clause = (
+                f" The user suggested '{hint_show}' — use that if it plausibly matches the disc label or is an abbreviation/unspaced form of it, otherwise ignore the suggestion and identify the actual disc."
+                if hint_show else ""
+            )
             prompt = (
-                f"{custom_p} TV DVD label: '{clean_lbl}'" if custom_p else
+                f"{custom_p}{hint_clause} TV DVD label: '{clean_lbl}'" if custom_p else
                 "Identify the official TV series or franchise name from this DVD label. "
-                "Expand abbreviations (e.g. '3STOOGES SCN' -> 'The Three Stooges') and omit season, disc, volume, or studio tags. "
-                f"Reply ONLY with the official show name. Label: '{clean_lbl}'"
+                "Expand abbreviations and split merged words (e.g. '3STOOGES SCN' -> 'The Three Stooges', 'BURNNOTICE_S1_D1' -> 'Burn Notice') and omit season, disc, volume, or studio tags."
+                f"{hint_clause} Reply ONLY with the official show name. Label: '{clean_lbl}'"
             )
             raw_ans = _ollama_text_prompt(obin, model, prompt, timeout=45)
             ans = re.sub(r'^["\']+|["\']+$', "", raw_ans.splitlines()[0] if raw_ans else "").strip()
@@ -114,8 +118,13 @@ def organize_raw_discs(cfg=None):
                     continue
                 query, det_s = re.sub(r"\s*\(\d{4}\)", "", t_ai).strip(), 1
         else:
-            query, lbl_s = _ai_extract_tv_title(best_lbl, cfg)
-            det_s = lbl_s or 1
+            query, lbl_s = _ai_extract_tv_title(best_lbl, cfg, hint_show=hint_show)
+            det_s = lbl_s or (hint_season if hint_show else 1)
+            if hint_show:
+                c_lbl = re.sub(r"[^a-z0-9]", "", best_lbl.lower())
+                c_hint = re.sub(r"[^a-z0-9]", "", hint_show.lower())
+                if c_hint and (c_hint in c_lbl or c_lbl in c_hint):
+                    query = hint_show
 
         meta = lookup_tmdb_tv_season(query, det_s, token) if query else None
         show_label = meta["show_label"] if meta else _safe_name((query or "Unknown Show").title())
