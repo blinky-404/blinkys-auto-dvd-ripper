@@ -139,13 +139,20 @@ def organize_raw_discs(cfg=None):
         except Exception:
             pass
 
+        probed_mkvs = []
         for idx, fn in enumerate(mkvs):
             src_f = os.path.join(sub, fn)
             info = probe_media(src_f) or {}
-            dur = float(info.get("duration_mins") or 0.0)
+            probed_mkvs.append((idx, fn, src_f, float(info.get("duration_mins") or 0.0)))
+        valid_durs = sorted(d for _, _, _, d in probed_mkvs if d >= 18.0)
+        eff_rt = avg_rt if avg_rt > 0 else (valid_durs[len(valid_durs) // 2] if valid_durs else 0.0)
+        std_ep_count = sum(1 for _, _, _, d in probed_mkvs if eff_rt > 0 and eff_rt * 0.72 <= d <= eff_rt * 1.32)
+
+        for idx, fn, src_f, dur in probed_mkvs:
             m_t = re.search(r"_t(\d+)", fn, re.I)
             trk = int(m_t.group(1)) if m_t else idx
-            if (avg_rt > 0 and dur > avg_rt * 1.35 and not (avg_rt * 1.65 <= dur <= avg_rt * 2.25)) or dur > 110.0:
+            allow_double = (eff_rt > 0 and eff_rt * 1.50 <= dur <= eff_rt * 2.25 and std_ep_count < 3)
+            if (eff_rt > 0 and dur > eff_rt * 1.35 and not allow_double) or dur > 110.0:
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
                 saved = _move_no_overwrite(src_f, q_dir, f"{show_label} - S{det_s:02d}D{disc_num:02d} - PlayAll_Review ({dur:.0f}m).mkv")
                 log_rename_event("RAW_TV_QUARANTINE", fn, f"quarantine/tv_review/{show_label}/{saved}", "Pre-HandBrake Play-All filter")

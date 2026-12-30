@@ -235,7 +235,14 @@ def route_tv_batch(items, cfg):
             durs = sorted(float(x["info"].get("duration_mins") or 0) for x in items if float(x["info"].get("duration_mins") or 0) >= 18.0)
             batch_med = durs[len(durs)//2] if durs else 0.0
             avg_rt = (season_meta["avg_runtime"] if (season_meta and season_meta["avg_runtime"] > 0) else batch_med)
-            if avg_rt > 0 and dur > avg_rt * 1.35 and not (avg_rt * 1.65 <= dur <= avg_rt * 2.25):
+            disc_key = (re.search(r"(?:DISC|DISK|S\d{1,2}D|D)[_\s-]*(\d{1,2})\b", raw_lbl, re.I) or [None, "1"])[1]
+            same_disc_std = sum(
+                1 for x in items
+                if ((re.search(r"(?:DISC|DISK|S\d{1,2}D|D)[_\s-]*(\d{1,2})\b", resolve_source_title(x["fpath"], x["fname"]), re.I) or [None, "1"])[1] == disc_key)
+                and avg_rt > 0 and avg_rt * 0.72 <= float(x["info"].get("duration_mins") or 0) <= avg_rt * 1.32
+            )
+            allow_tv_double = (avg_rt > 0 and avg_rt * 1.50 <= dur <= avg_rt * 2.25 and same_disc_std < 3)
+            if (avg_rt > 0 and dur > avg_rt * 1.35 and not allow_tv_double) or dur > 110.0:
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
                 saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
                 log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track")
