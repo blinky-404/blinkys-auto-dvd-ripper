@@ -101,9 +101,9 @@ def cleanup_stale_raw(max_lines=500):
     if os.path.exists(failed_file):
         try:
             for line in open(failed_file, encoding="utf-8", errors="ignore"):
-                parts = line.strip().split(None, 1)
+                parts = line.strip().rsplit(None, 1)
                 if len(parts) == 2:
-                    rel = parts[1].strip().replace("/watch/", "", 1).lstrip("/")
+                    rel = parts[0].strip().replace("/watch/", "", 1).lstrip("/")
                     failed_paths.add(rel)
                     failed_paths.add(os.path.basename(rel))
         except Exception:
