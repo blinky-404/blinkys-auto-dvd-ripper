@@ -1,5 +1,5 @@
 # ==============================================================================
-# Blinky's Auto DVD Ripper v2.5.5 — Modular FastAPI Control Center Router
+# Blinky's Auto DVD Ripper v2.5.6 — Modular FastAPI Control Center Router
 # ==============================================================================
 import os
 import json

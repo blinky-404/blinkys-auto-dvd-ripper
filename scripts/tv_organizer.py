@@ -223,6 +223,12 @@ def route_tv_batch(items, cfg):
         item_show_label = show_label
         item_season_meta = season_meta
         item_season_num = season_num
+        m_file_s = re.search(r"(?:^|[\s._-])S(\d{1,2})(?:D\d|E\d|[\s._-]|$)", stem, re.I)
+        if m_file_s and 1 <= int(m_file_s.group(1)) <= 99:
+            file_s = int(m_file_s.group(1))
+            if file_s != item_season_num:
+                item_season_num = file_s
+                item_guided = False
         if item_guided:
             raw_lbl = resolve_source_title(fpath, fname)
             c_lbl = re.sub(r"[^a-z0-9]", "", raw_lbl.lower())
@@ -249,17 +255,17 @@ def route_tv_batch(items, cfg):
                     log(f"   -> TV Play-All Auto-Deleted ({dur:.1f}m): {fname}", max_lines)
                 else:
                     q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
-                    saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
+                    saved = _move_no_overwrite(fpath, q_dir, f"{show_label} - S{item_season_num:02d} - PlayAll_Review ({dur:.0f}m){ext}")
                     log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{show_label}/{saved}", "Oversized Play-All track (sole track)")
                     log(f"   -> TV Quarantine (Sole Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
             if (avg_rt > 0 and dur < avg_rt * 0.65) or (avg_rt == 0 and dur < 12.0):
                 s_dir = os.path.join(MEDIA_DIR, "short_videos", show_label)
-                saved = _move_no_overwrite(fpath, s_dir, f"{show_label} - S{season_num:02d} - Extra ({dur:.1f}m){ext}")
+                saved = _move_no_overwrite(fpath, s_dir, f"{show_label} - S{item_season_num:02d} - Extra ({dur:.1f}m){ext}")
                 log_rename_event("TV_EXTRA", fname, f"short_videos/{show_label}/{saved}", "Short TV bonus clip")
                 log(f"   -> TV Bonus Extra ({dur:.1f}m): {saved}", max_lines)
                 continue
-            season_dir = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {season_num:02d}")
+            season_dir = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {item_season_num:02d}")
             taken_eps = _scan_existing_episodes(season_dir)
             exp_s, exp_e = parse_explicit_sxxexx(stem)
             ai_ep = _match_episode_via_ai(fpath, dur, season_meta["ep_titles"] if season_meta else {}, cfg)
@@ -280,10 +286,10 @@ def route_tv_batch(items, cfg):
                 ep2 = season_meta["ep_titles"].get(ep_num + 1, "") if season_meta else ""
                 ct = f"{ep_title} & {ep2}" if (ep_title and ep2) else (ep_title or ep2)
                 ep_suffix = f" - {ct}" if ct else ""
-                target_name = f"{show_label} - S{season_num:02d}E{ep_num:02d}-E{ep_num+1:02d}{ep_suffix}{ext}"
+                target_name = f"{show_label} - S{item_season_num:02d}E{ep_num:02d}-E{ep_num+1:02d}{ep_suffix}{ext}"
             else:
                 ep_suffix = f" - {ep_title}" if ep_title else ""
-                target_name = f"{show_label} - S{season_num:02d}E{ep_num:02d}{ep_suffix}{ext}"
+                target_name = f"{show_label} - S{item_season_num:02d}E{ep_num:02d}{ep_suffix}{ext}"
             if os.path.exists(os.path.join(season_dir, target_name)):
                 q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", show_label)
                 saved = _move_no_overwrite(fpath, q_dir, target_name)

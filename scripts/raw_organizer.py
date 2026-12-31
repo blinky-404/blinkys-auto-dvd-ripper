@@ -77,6 +77,17 @@ def stamp_raw_disc_modes(cfg=None):
                 open(mf, "w").write(mode)
             except Exception:
                 pass
+        cf = os.path.join(sub, ".tv_context.json")
+        if not os.path.exists(cf):
+            try:
+                import json as _json
+                _json.dump({
+                    "disc_mode": mode,
+                    "hint_show": cfg.get("TV_SHOW_NAME", "").strip(),
+                    "hint_season": max(1, int(cfg.get("TV_SEASON", "1") or 1)),
+                }, open(cf, "w"))
+            except Exception:
+                pass
 
 def organize_raw_discs(cfg=None):
     cfg = cfg or load_conf()
@@ -94,6 +105,16 @@ def organize_raw_discs(cfg=None):
         sub = os.path.join(raw_root, entry)
         if not os.path.isdir(sub) or entry.startswith("."):
             continue
+        disc_hint_show, disc_hint_season = hint_show, hint_season
+        cf = os.path.join(sub, ".tv_context.json")
+        if os.path.exists(cf):
+            try:
+                import json as _json
+                _ctx = _json.load(open(cf))
+                disc_hint_show = str(_ctx.get("hint_show") or "").strip()
+                disc_hint_season = max(1, int(_ctx.get("hint_season") or 1))
+            except Exception:
+                pass
         mkvs = sorted(f for f in os.listdir(sub) if f.lower().endswith(".mkv") and not f.startswith("."))
         if not mkvs:
             continue
@@ -107,8 +128,8 @@ def organize_raw_discs(cfg=None):
         best_lbl = file_lbl if has_words else folder_lbl
 
         if is_generic_name(best_lbl):
-            if hint_show:
-                query, det_s = hint_show, hint_season
+            if disc_hint_show:
+                query, det_s = disc_hint_show, disc_hint_season
             else:
                 from voting_engine import resolve_title_consensus
                 f0 = os.path.join(sub, mkvs[0])
@@ -118,13 +139,8 @@ def organize_raw_discs(cfg=None):
                     continue
                 query, det_s = re.sub(r"\s*\(\d{4}\)", "", t_ai).strip(), 1
         else:
-            query, lbl_s = _ai_extract_tv_title(best_lbl, cfg, hint_show=hint_show)
-            det_s = lbl_s or (hint_season if hint_show else 1)
-            if hint_show:
-                c_lbl = re.sub(r"[^a-z0-9]", "", best_lbl.lower())
-                c_hint = re.sub(r"[^a-z0-9]", "", hint_show.lower())
-                if c_hint and (c_hint in c_lbl or c_lbl in c_hint):
-                    query = hint_show
+            query, lbl_s = _ai_extract_tv_title(best_lbl, cfg, hint_show=disc_hint_show)
+            det_s = lbl_s if lbl_s is not None else (disc_hint_season if disc_hint_show else 1)
 
         meta = lookup_tmdb_tv_season(query, det_s, token) if query else None
         show_label = meta["show_label"] if meta else _safe_name((query or "Unknown Show").title())
