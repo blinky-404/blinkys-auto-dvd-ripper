@@ -89,6 +89,62 @@ def stamp_raw_disc_modes(cfg=None):
             except Exception:
                 pass
 
+
+def cleanup_stale_raw(max_lines=500):
+    raw_root = os.path.join(MEDIA_DIR, "raw")
+    if not os.path.isdir(raw_root):
+        return
+    now = time.time()
+    failed_file = os.path.join(SYSTEM_DIR, "handbrake", "failed_conversions")
+    failed_hashes = set()
+    if os.path.exists(failed_file):
+        try:
+            for line in open(failed_file, encoding="utf-8", errors="ignore"):
+                parts = line.strip().split()
+                if parts:
+                    failed_hashes.add(parts[0].lower())
+        except Exception:
+            pass
+
+    import hashlib as _hashlib
+    for root, dirs, files in os.walk(raw_root, topdown=False):
+        for fn in list(files):
+            if fn.startswith(".") or not fn.lower().endswith((".mkv", ".mp4", ".avi", ".m4v", ".ts", ".m2ts")):
+                continue
+            fp = os.path.join(root, fn)
+            try:
+                st = os.stat(fp)
+                if now - st.st_mtime < 180:
+                    continue
+                is_failed = False
+                if st.st_size < 1024 * 1024:
+                    is_failed = True
+                elif failed_hashes:
+                    with open(fp, "rb") as fh:
+                        h = _hashlib.md5(fh.read(1024 * 1024)).hexdigest().lower()
+                    if h in failed_hashes:
+                        is_failed = True
+                if is_failed:
+                    q_dir = os.path.join(MEDIA_DIR, "quarantine", "low_quality")
+                    saved = _move_no_overwrite(fp, q_dir, fn)
+                    log_rename_event("RAW_FAILED_QUARANTINE", fn, f"quarantine/low_quality/{saved}", "HandBrake failed or unplayable raw file")
+                    log(f"   -> Raw Cleanup: Quarantined unplayable/failed rip -> quarantine/low_quality/{saved}", max_lines)
+            except Exception:
+                pass
+
+        if root != raw_root:
+            try:
+                rem = os.listdir(root)
+                has_media = any(not x.startswith(".") for x in rem)
+                if not has_media:
+                    newest = max((os.path.getmtime(os.path.join(root, x)) for x in rem), default=os.path.mtime(root))
+                    if now - newest > 120:
+                        for x in rem:
+                            os.remove(os.path.join(root, x))
+                        os.rmdir(root)
+            except Exception:
+                pass
+
 def organize_raw_discs(cfg=None):
     cfg = cfg or load_conf()
     default_mode = cfg.get("DISC_MODE", "movie").lower()
@@ -98,6 +154,7 @@ def organize_raw_discs(cfg=None):
     max_lines = int(cfg.get("LOG_MAX_LINES") or 500)
     token = cfg.get("TMDB_TOKEN", "").strip() or cfg.get("TMDB_API_KEY", "").strip()
     hint_show = cfg.get("TV_SHOW_NAME", "").strip()
+    cleanup_stale_raw(max_lines)
     hint_season = max(1, int(cfg.get("TV_SEASON", "1") or 1))
     moved_any = False
 
