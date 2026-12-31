@@ -215,7 +215,25 @@ def route_tv_batch(items, cfg):
     season_meta = lookup_tmdb_tv_season(show_input, season_num, token) if guided else None
     show_label = season_meta["show_label"] if season_meta else (_safe_name(show_input) if guided else "")
 
+    import hashlib as _hashlib
+    seen_tv_sigs = {}
+    unique_items = []
     for it in sorted(items, key=lambda x: parse_disc_sort_key(x["fpath"])):
+        try:
+            sz = os.path.getsize(it["fpath"])
+            with open(it["fpath"], "rb") as _fh:
+                sig = _hashlib.md5(_fh.read(2 * 1024 * 1024) + str(sz).encode()).hexdigest()
+            if sz >= 50 * 1024 * 1024 and sig in seen_tv_sigs:
+                os.remove(it["fpath"])
+                log_rename_event("TV_DUP_DELETED", it["fname"], "DELETED", f"Identical duplicate of {seen_tv_sigs[sig]}")
+                log(f"   -> TV Duplicate Track Auto-Deleted: {it['fname']} (identical to {seen_tv_sigs[sig]})", max_lines)
+                continue
+            seen_tv_sigs[sig] = it["fname"]
+        except Exception:
+            pass
+        unique_items.append(it)
+
+    for it in unique_items:
         fpath, fname, info = it["fpath"], it["fname"], it["info"]
         stem, ext = os.path.splitext(fname)
         dur = float(info.get("duration_mins") or 0.0)

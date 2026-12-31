@@ -155,9 +155,23 @@ def organize_raw_discs(cfg=None):
         except Exception:
             pass
 
+        import hashlib as _hashlib
+        seen_raw_hashes = {}
         probed_mkvs = []
         for idx, fn in enumerate(mkvs):
             src_f = os.path.join(sub, fn)
+            try:
+                sz = os.path.getsize(src_f)
+                with open(src_f, "rb") as _fh:
+                    sig = _hashlib.md5(_fh.read(2 * 1024 * 1024) + str(sz).encode()).hexdigest()
+                if sz >= 50 * 1024 * 1024 and sig in seen_raw_hashes:
+                    os.remove(src_f)
+                    log_rename_event("RAW_TV_DUP_DELETED", fn, "DELETED", f"Identical duplicate of {seen_raw_hashes[sig]}")
+                    log(f"   -> Raw Pre-Filter: Deleted duplicate DVD title pointer {fn} (identical to {seen_raw_hashes[sig]})", max_lines)
+                    continue
+                seen_raw_hashes[sig] = fn
+            except Exception:
+                pass
             info = probe_media(src_f) or {}
             probed_mkvs.append((idx, fn, src_f, float(info.get("duration_mins") or 0.0)))
         valid_durs = sorted(d for _, _, _, d in probed_mkvs if d >= 18.0)
