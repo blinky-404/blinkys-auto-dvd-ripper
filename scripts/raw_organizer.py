@@ -140,6 +140,33 @@ def cleanup_stale_raw(max_lines=500):
             except Exception:
                 pass
 
+
+def _match_existing_show_acronym(label):
+    clean = re.sub(r"[_.-]+", " ", str(label or "")).strip()
+    m = re.match(r"^([A-Za-z]{2,6})(?:\s+(?:S\d|D\d|SEASON|DISC|DISK|VOL)\b|\s*$)", clean, re.I)
+    if not m:
+        return None
+    acro = m.group(1).upper()
+    stop = {"THE", "A", "AN", "OF", "AND", "IN", "ON", "AT", "TO", "FOR"}
+    candidates = []
+    for base in (os.path.join(MEDIA_DIR, "finished"), os.path.join(MEDIA_DIR, "raw")):
+        if not os.path.isdir(base):
+            continue
+        for name in sorted(os.listdir(base)):
+            if name.startswith(".") or not os.path.isdir(os.path.join(base, name)):
+                continue
+            base_title = re.sub(r"\s*\(\d{4}\)\s*$", "", name).strip()
+            words = [w for w in re.findall(r"[A-Za-z0-9]+", base_title) if w.upper() not in stop]
+            all_words = re.findall(r"[A-Za-z0-9]+", base_title)
+            init1 = "".join(w[0].upper() for w in words)
+            init2 = "".join(w[0].upper() for w in all_words)
+            if acro in (init1, init2) and len(base_title) > len(acro) + 2:
+                candidates.append(base_title)
+    if candidates:
+        candidates.sort(key=lambda x: os.path.getmtime(os.path.join(MEDIA_DIR, "finished", x)) if os.path.exists(os.path.join(MEDIA_DIR, "finished", x)) else 0, reverse=True)
+        return candidates[0]
+    return None
+
 def organize_raw_discs(cfg=None):
     cfg = cfg or load_conf()
     default_mode = cfg.get("DISC_MODE", "movie").lower()
@@ -190,7 +217,12 @@ def organize_raw_discs(cfg=None):
                     continue
                 query, det_s = re.sub(r"\s*\(\d{4}\)", "", t_ai).strip(), 1
         else:
-            query, lbl_s = _ai_extract_tv_title(best_lbl, cfg, hint_show=disc_hint_show)
+            acro_match = _match_existing_show_acronym(best_lbl)
+            _, lbl_s = _ai_extract_tv_title(best_lbl, cfg, hint_show=acro_match or disc_hint_show)
+            if acro_match:
+                query = acro_match
+            else:
+                query, _ = _ai_extract_tv_title(best_lbl, cfg, hint_show=disc_hint_show)
             det_s = lbl_s if lbl_s is not None else (disc_hint_season if disc_hint_show else 1)
 
         meta = lookup_tmdb_tv_season(query, det_s, token) if query else None
@@ -199,7 +231,22 @@ def organize_raw_discs(cfg=None):
 
         season_raw = os.path.join(raw_root, show_label, f"Season {det_s:02d}")
         season_fin = os.path.join(MEDIA_DIR, "finished", show_label, f"Season {det_s:02d}")
-        disc_num = _detect_disc_num(best_lbl, season_raw, season_fin)
+        locked_disc = None
+        if os.path.exists(cf):
+            try:
+                import json as _json
+                locked_disc = _json.load(open(cf)).get("disc_num")
+            except Exception:
+                pass
+        disc_num = int(locked_disc) if locked_disc else _detect_disc_num(best_lbl, season_raw, season_fin)
+        if not locked_disc:
+            try:
+                import json as _json
+                _c = _json.load(open(cf)) if os.path.exists(cf) else {}
+                _c["disc_num"] = disc_num
+                _json.dump(_c, open(cf, "w"))
+            except Exception:
+                pass
         os.makedirs(season_raw, mode=0o777, exist_ok=True)
         try:
             os.chmod(os.path.dirname(season_raw), 0o777); os.chmod(season_raw, 0o777)
@@ -228,6 +275,15 @@ def organize_raw_discs(cfg=None):
         valid_durs = sorted(d for _, _, _, d in probed_mkvs if d >= 18.0)
         eff_rt = avg_rt if avg_rt > 0 else (valid_durs[len(valid_durs) // 2] if valid_durs else 0.0)
         std_ep_count = sum(1 for _, _, _, d in probed_mkvs if eff_rt > 0 and eff_rt * 0.72 <= d <= eff_rt * 1.32)
+        for _chk_dir in (season_raw, season_fin):
+            if os.path.isdir(_chk_dir):
+                for _ef in os.listdir(_chk_dir):
+                    if _ef.startswith(".") or not _ef.lower().endswith((".mkv", ".mp4")):
+                        continue
+                    _ei = probe_media(os.path.join(_chk_dir, _ef)) or {}
+                    _ed = float(_ei.get("duration_mins") or 0.0)
+                    if eff_rt > 0 and eff_rt * 0.72 <= _ed <= eff_rt * 1.32:
+                        std_ep_count += 1
 
         for idx, fn, src_f, dur in probed_mkvs:
             m_t = re.search(r"_t(\d+)", fn, re.I)
