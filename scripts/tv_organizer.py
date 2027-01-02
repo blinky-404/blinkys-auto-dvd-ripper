@@ -360,10 +360,15 @@ def route_tv_batch(items, cfg):
             )
             allow_tv_double = (avg_rt > 0 and avg_rt * 1.50 <= dur <= avg_rt * 2.25 and same_disc_std < 3)
             if (avg_rt > 0 and dur > avg_rt * 1.35 and not allow_tv_double) or dur > 110.0:
-                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", safe_show)
-                saved = _move_no_overwrite(fpath, q_dir, f"{safe_show} - S{det_s:02d} - PlayAll_Review ({dur:.0f}m){ext}")
-                log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{safe_show}/{saved}", "Oversized Play-All track")
-                log(f"   -> Auto TV Quarantine (Play-All {dur:.1f}m): {saved}", max_lines)
+                if dur > 110.0 or same_disc_std >= 2 or len(items) >= 3:
+                    os.remove(fpath)
+                    log_rename_event("TV_PLAYALL_DELETED", fname, "DELETED", f"Auto-deleted duplicate Play-All track ({dur:.0f}m)")
+                    log(f"   -> Auto TV Play-All Deleted ({dur:.1f}m): {fname}", max_lines)
+                else:
+                    q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", safe_show)
+                    saved = _move_no_overwrite(fpath, q_dir, f"{safe_show} - S{det_s:02d} - PlayAll_Review ({dur:.0f}m){ext}")
+                    log_rename_event("TV_QUARANTINE", fname, f"quarantine/tv_review/{safe_show}/{saved}", "Oversized Play-All track (sole track)")
+                    log(f"   -> Auto TV Quarantine (Sole Play-All {dur:.1f}m): {saved}", max_lines)
                 continue
             if (avg_rt > 0 and dur < avg_rt * 0.65) or (avg_rt == 0 and dur < 12.0):
                 e_dir = os.path.join(MEDIA_DIR, "short_videos", safe_show)
@@ -392,6 +397,12 @@ def route_tv_batch(items, cfg):
                 out_n = f"{safe_show} - S{det_s:02d}E{ep_num:02d}-E{ep_num+1:02d}{' - ' + ct if ct else ''}{ext}"
             else:
                 out_n = f"{safe_show} - S{det_s:02d}E{ep_num:02d}{' - ' + ep_t if ep_t else ''}{ext}"
+            if os.path.exists(os.path.join(s_dir, out_n)):
+                q_dir = os.path.join(MEDIA_DIR, "quarantine", "tv_review", safe_show)
+                saved = _move_no_overwrite(fpath, q_dir, out_n)
+                log_rename_event("TV_COLLISION", fname, f"quarantine/tv_review/{safe_show}/{saved}", "Prevented Auto TV episode overwrite")
+                log(f"   -> Auto TV Collision Guard: {out_n} moved to quarantine/tv_review/", max_lines)
+                continue
             saved = _move_no_overwrite(fpath, s_dir, out_n)
             log_rename_event("TV_AUTO_ORGANIZED", fname, f"finished/{safe_show}/Season {det_s:02d}/{saved}", f"Auto S{det_s:02d}E{ep_num:02d}")
             log(f"   -> Auto TV Organized: finished/{safe_show}/Season {det_s:02d}/{saved}", max_lines)
